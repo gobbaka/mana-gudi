@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#9B2226" />
+  <title>Mana Gudi Organizer | మన గుడి నిర్వాహకులు</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;600;700&family=Noto+Serif+Telugu:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-header">
+      <svg class="toran-accent" viewBox="0 0 400 8" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0,1 Q25,8 50,1 Q75,8 100,1 Q125,8 150,1 Q175,8 200,1 Q225,8 250,1 Q275,8 300,1 Q325,8 350,1 Q375,8 400,1" fill="none" stroke="#FDE68A" stroke-width="1.5" />
+      </svg>
+      <div class="header-row">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <path d="M12 3C12 3 9.5 6.2 9.5 8.2C9.5 9.6 10.6 10.7 12 10.7C13.4 10.7 14.5 9.6 14.5 8.2C14.5 6.2 12 3 12 3Z" fill="#FDE68A"/>
+              <path d="M4 13.5C4 17.2 7.6 19.5 12 19.5C16.4 19.5 20 17.2 20 13.5H4Z" fill="#F59E0B" stroke="#FDE68A" stroke-width="1.2"/>
+              <path d="M8 21H16" stroke="#FDE68A" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <div>
+            <h1 data-i18n="adminTitle">Mana Gudi — Organizer</h1>
+            <p data-i18n="adminSubtitle">Role 1: నిర్వాహకులు</p>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="lockAdminBtn" class="lang-btn hidden" type="button" data-i18n="lockBtn">🔒 Lock</button>
+          <button id="langToggle" class="lang-btn" type="button">తెలుగు / EN</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- 4-Digit PIN Gate -->
+      <section id="pinGate" class="card" style="max-width:420px;margin:24px auto;width:100%;">
+        <h2 class="card-title" data-i18n="pinGateTitle">🔐 Organizer Access (Role 1)</h2>
+        <p style="margin-top:0;color:var(--muted);font-size:0.95rem;" data-i18n="pinGateSubtitle">
+          Enter the 4-digit Organizer PIN to manage houses, cash collections, and direct SMS reminders.
+        </p>
+        <form id="pinForm" class="form-grid">
+          <div>
+            <label class="field-label" for="pinInput" data-i18n="pinLabel">4-Digit PIN</label>
+            <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="4" required placeholder="••••" />
+            <div id="pinError" class="hidden" style="color:var(--pend-text);font-size:0.86rem;font-weight:700;margin-top:4px;"></div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" data-i18n="unlockBtn">
+            Unlock Organizer View
+          </button>
+        </form>
+      </section>
+
+      <!-- ==================== ROLE 1: 4-TAB MOBILE-FIRST ORGANIZER UI ==================== -->
+      <div id="adminMain" class="hidden">
+        <!-- Sticky Summary Strip + 4-Tab Switcher -->
+        <div class="admin-sticky-nav">
+          <div class="admin-summary-strip" aria-label="Quick Summary">
+            <div class="admin-summary-item">
+              <small data-i18n="totalHousesLabel">Total Houses</small>
+              <strong id="totalHousesCount">100</strong>
+            </div>
+            <div class="admin-summary-item">
+              <small data-i18n="housesPendingLabel">Pending</small>
+              <strong id="housesPendingCount">0</strong>
+            </div>
+            <div class="admin-summary-item">
+              <small data-i18n="totalCollectedLabel">Total Collected</small>
+              <strong id="totalBalance">₹0</strong>
+            </div>
+          </div>
+
+          <nav class="admin-tabs-bar" aria-label="Organizer Sections">
+            <button type="button" class="admin-tab-btn active" data-tab="contributions">
+              <span>💬</span>
+              <span data-i18n="tabContributions">చందాలు &amp; SMS</span>
+            </button>
+            <button type="button" class="admin-tab-btn" data-tab="events">
+              <span>🪔</span>
+              <span data-i18n="tabEvents">ఈవెంట్స్</span>
+            </button>
+            <button type="button" class="admin-tab-btn" data-tab="qr">
+              <span>📷</span>
+              <span data-i18n="tabQr">QR &amp; గ్యాలరీ</span>
+            </button>
+            <button type="button" class="admin-tab-btn" data-tab="devotees">
+              <span>🏘️</span>
+              <span data-i18n="tabDevotees">భక్తులు</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- ==================== TAB 1: చందాలు & SMS (CONTRIBUTIONS) ==================== -->
+        <section id="tab-contributions" class="admin-tab-panel" style="display:flex;flex-direction:column;gap:16px;">
+          <!-- Record Offline Cash Payment (₹50 Min, No Advance) -->
+          <div class="card">
+            <h2 class="card-title">
+              <span data-i18n="r1RecordCashTitle">💵 Record Offline Cash Payment</span>
+            </h2>
+            <form id="cashPaymentForm" class="form-grid">
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="r1HouseSelect" data-i18n="selectHouseLabel">Select House</label>
+                  <select id="r1HouseSelect" required></select>
+                </div>
+                <div>
+                  <label class="field-label" for="r1AmountInput" data-i18n="amountMin50Label">Contribution Amount (₹50 Min)</label>
+                  <input id="r1AmountInput" type="number" min="50" step="1" value="50" required placeholder="50" />
+                  <div class="chip-row" style="margin-top:8px;" id="r1AmountQuickChips">
+                    <button type="button" class="chip active" data-amount="50">₹50</button>
+                    <button type="button" class="chip" data-amount="100">₹100</button>
+                    <button type="button" class="chip" data-amount="250">₹250</button>
+                    <button type="button" class="chip" data-amount="500">₹500</button>
+                  </div>
+                  <div id="r1AmountError" class="hidden" style="color:var(--pend-text);font-size:0.85rem;font-weight:700;margin-top:4px;"></div>
+                </div>
+              </div>
+              <div>
+                <label class="field-label" for="r1Notes" data-i18n="notesLabel">Notes (Optional)</label>
+                <input id="r1Notes" type="text" placeholder="e.g. Received at morning archana" />
+              </div>
+              <button type="submit" class="btn btn-primary btn-block" data-i18n="recordCashBtn">
+                Record Cash Payment
+              </button>
+            </form>
+          </div>
+
+          <!-- Direct Native SMS Reminders -->
+          <div class="card">
+            <h2 class="card-title">
+              <span data-i18n="smsQueueTitle">💬 Direct SMS Reminders</span>
+            </h2>
+            <div class="balance-grid" style="margin-top:0;margin-bottom:12px;grid-template-columns:repeat(2,1fr);">
+              <div class="stat-pill">
+                <small data-i18n="testReceiverLabel">Test Receiver (H-001)</small>
+                <strong id="dialerTestReceiver">+919381431855</strong>
+              </div>
+              <div class="stat-pill">
+                <small data-i18n="queuedCountLabel">Pending Houses</small>
+                <strong id="dialerQueuedCount">0</strong>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+              <button type="button" id="startSmsQueueBtn" class="btn btn-primary" style="flex:1;" data-i18n="startSmsQueueBtn">
+                ▶ Load Pending SMS List
+              </button>
+              <button type="button" id="stopSmsQueueBtn" class="btn btn-outline" style="flex:1;" data-i18n="stopQueueBtn">
+                ⏹ Clear List
+              </button>
+            </div>
+
+            <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px;font-size:0.88rem;">
+              <div style="font-weight:800;color:var(--primary-dark);margin-bottom:4px;" data-i18n="directSmsTitle">
+                📲 Zero-App Direct SMS (No Gateway / No External App)
+              </div>
+              <div style="color:var(--muted);line-height:1.45;" data-i18n="directSmsDesc">
+                Tap Send SMS to open your phone's Messages app directly with the devotee's number and Telugu ₹50 reminder pre-filled.
+              </div>
+            </div>
+
+            <div id="smsSendAllContainer" style="margin-bottom:12px;"></div>
+
+            <div style="overflow-x:auto;">
+              <table style="width:100%;border-collapse:collapse;font-size:0.88rem;">
+                <thead>
+                  <tr style="border-bottom:2px solid var(--border);text-align:left;">
+                    <th style="padding:6px 4px;">House</th>
+                    <th style="padding:6px 4px;">Receiver Phone</th>
+                    <th style="padding:6px 4px;text-align:right;">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="smsQueueBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Pending & Paid Houses Grid -->
+          <div class="card">
+            <h2 class="card-title">
+              <span data-i18n="houseGridTitle">🏘️ House Status Grid</span>
+            </h2>
+            <div class="form-grid two-col" style="margin-bottom: 12px;">
+              <input id="houseSearchInput" type="text" placeholder="Search house # or name..." />
+              <div class="chip-row" id="houseFilterChips">
+                <button type="button" class="chip active" data-status="all" data-i18n="filterAll">All</button>
+                <button type="button" class="chip" data-status="paid" data-i18n="filterPaid">Paid</button>
+                <button type="button" class="chip" data-status="pending" data-i18n="filterPending">Pending</button>
+              </div>
+            </div>
+            <div class="house-legend">
+              <span class="badge badge-paid" data-i18n="statusPaid">Paid</span>
+              <span class="badge badge-pending" data-i18n="statusPending">Pending</span>
+            </div>
+            <div id="houseGrid" class="house-grid"></div>
+          </div>
+
+          <!-- Recent Contributions -->
+          <div class="card">
+            <h2 class="card-title" data-i18n="r1RecentPaymentsTitle">📜 Recent Contributions (Date &amp; Time)</h2>
+            <div id="r1PaymentsList" class="item-list"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: ఈవెంట్స్ (EVENTS) ==================== -->
+        <section id="tab-events" class="admin-tab-panel hidden" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="card">
+            <h2 class="card-title" data-i18n="r1PostEventTitle">🪔 Create New Event</h2>
+            <form id="eventForm" class="form-grid">
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="evTitle" data-i18n="eventTitleLabel">Event Title (English)</label>
+                  <input id="evTitle" type="text" required placeholder="e.g. Ekadashi Vishnu Sahasranamam" />
+                </div>
+                <div>
+                  <label class="field-label" for="evTitleTe" data-i18n="eventTitleTeLabel">Event Title (Telugu - Optional)</label>
+                  <input id="evTitleTe" type="text" placeholder="ఉదా: ఏకాదశి విష్ణు సహస్రనామ పారాయణం" />
+                </div>
+              </div>
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="evType" data-i18n="eventTypeLabel">Type</label>
+                  <select id="evType">
+                    <option value="pooja">Pooja / పూజ</option>
+                    <option value="bhajan">Bhajan / భజన</option>
+                    <option value="festival">Festival / పండుగ</option>
+                    <option value="annadanam">Annadanam / అన్నదానం</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="evDate" data-i18n="eventDateLabel">Date</label>
+                  <input id="evDate" type="date" required />
+                </div>
+              </div>
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="evTime" data-i18n="eventTimeLabel">Time</label>
+                  <input id="evTime" type="text" required placeholder="06:30 PM" value="06:30 PM" />
+                </div>
+                <div>
+                  <label class="field-label" for="evLocation" data-i18n="eventLocLabel">Location</label>
+                  <input id="evLocation" type="text" value="Main Sanctum, Mana Gudi" />
+                </div>
+              </div>
+              <div>
+                <label class="field-label" for="evDesc" data-i18n="eventDescLabel">Details</label>
+                <textarea id="evDesc" rows="2" placeholder="Prasadam and community gathering details..."></textarea>
+              </div>
+              <button type="submit" class="btn btn-accent btn-block" data-i18n="postEventBtn">
+                Post Schedule
+              </button>
+            </form>
+            <!-- Appears ONLY right after publishing a new event -->
+            <div id="newEventSmsBanner" class="hidden" style="margin-top:14px;"></div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title" data-i18n="eventSmsHeading">📅 Scheduled Events</h2>
+            <div id="r1EventsSmsList" class="item-list"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 3: QR & గ్యాలరీ (UPI QR & PHOTOS) ==================== -->
+        <section id="tab-qr" class="admin-tab-panel hidden" style="display:flex;flex-direction:column;gap:16px;">
+          <!-- Temple UPI & QR Setup -->
+          <div class="card">
+            <h2 class="card-title">
+              <span data-i18n="r1UpiSetupTitle">📷 Temple UPI &amp; QR Setup (గుడి UPI &amp; QR)</span>
+            </h2>
+            <form id="r1UpiConfigForm" class="form-grid">
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="r1UpiIdInput" data-i18n="upiIdFieldLabel">Temple UPI ID</label>
+                  <input id="r1UpiIdInput" type="text" required placeholder="8179775841@ybl" value="8179775841@ybl" />
+                </div>
+                <div>
+                  <label class="field-label" for="r1PayeeNameInput" data-i18n="payeeNameLabel">Payee Name</label>
+                  <input id="r1PayeeNameInput" type="text" required placeholder="GOBBAKA PRADEEP" value="GOBBAKA PRADEEP" />
+                </div>
+              </div>
+              <div>
+                <label class="field-label" for="r1QrFileInput" data-i18n="qrUploadLabel">Upload PhonePe / GPay / Bank QR Image (.png/.jpg/.webp)</label>
+                <input id="r1QrFileInput" type="file" accept=".png,.jpg,.jpeg,.webp,image/*" />
+              </div>
+              <div id="r1QrPreviewBox" class="hidden" style="text-align:center;background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:10px;">
+                <small style="display:block;color:var(--muted);font-weight:700;margin-bottom:6px;" data-i18n="activeQrLabel">Active Temple QR Code</small>
+                <img id="r1QrPreviewImg" src="" alt="Active Temple QR Preview" style="max-width:160px;max-height:160px;border-radius:8px;" />
+              </div>
+              <button type="submit" class="btn btn-accent btn-block" data-i18n="saveUpiConfigBtn">
+                Save Temple UPI &amp; QR
+              </button>
+            </form>
+          </div>
+
+          <!-- Temple Gallery Photos -->
+          <div class="card">
+            <h2 class="card-title" data-i18n="galleryTitle">🖼️ Temple Gallery Photos (ఆలయ ఫోటోలు)</h2>
+            <form id="r1GalleryForm" class="form-grid">
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="r1GalleryFile" data-i18n="galleryFileLabel">Upload Temple Photo</label>
+                  <input id="r1GalleryFile" type="file" accept="image/*" required />
+                </div>
+                <div>
+                  <label class="field-label" for="r1GalleryCaption" data-i18n="galleryCaptionLabel">Caption (Optional)</label>
+                  <input id="r1GalleryCaption" type="text" placeholder="e.g. Saturday Alankaram" />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-outline btn-block" data-i18n="addPhotoBtn">
+                + Add Photo to Gallery
+              </button>
+            </form>
+            <div id="r1GalleryGrid" class="gallery-grid"></div>
+          </div>
+
+          <!-- Pass Expense Bill to Accounts -->
+          <div class="card">
+            <h2 class="card-title" data-i18n="r1PassBillTitle">🧾 Pass Expense Bill to Accounts</h2>
+            <form id="passBillForm" class="form-grid">
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="pBillWhere" data-i18n="whereItWentLabel">Where it went (Vendor / Item)</label>
+                  <input id="pBillWhere" type="text" required placeholder="e.g. Sri Sai Pooja Stores" />
+                </div>
+                <div>
+                  <label class="field-label" for="pBillAmount" data-i18n="amountLabel">How much (₹)</label>
+                  <input id="pBillAmount" type="number" min="1" required placeholder="250" />
+                </div>
+              </div>
+              <div>
+                <label class="field-label" for="pBillWhy" data-i18n="whyLabel">Why (Purpose)</label>
+                <input id="pBillWhy" type="text" required placeholder="Oil, incense sticks, and coconuts for Pooja" />
+              </div>
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="pBillFile" data-i18n="billPhotoUploadLabel">Upload Bill Photo (Optional)</label>
+                  <input id="pBillFile" type="file" accept="image/*,.pdf" />
+                </div>
+                <div>
+                  <label class="field-label" for="pBillUrl" data-i18n="billUrlLabel">Or Bill Photo URL</label>
+                  <input id="pBillUrl" type="url" placeholder="https://..." />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-outline btn-block" data-i18n="passBillBtn">
+                Submit Bill
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 4: భక్తులు (DEVOTEES DIRECTORY) ==================== -->
+        <section id="tab-devotees" class="admin-tab-panel hidden" style="display:flex;flex-direction:column;gap:16px;">
+          <!-- Edit House Contact -->
+          <div class="card">
+            <h2 class="card-title">
+              <span data-i18n="r1HouseContactTitle">📱 House Phone &amp; Resident Editor</span>
+            </h2>
+            <form id="r1HouseEditForm" class="form-grid">
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="r1EditName" data-i18n="residentNameLabel">Resident Name</label>
+                  <input id="r1EditName" type="text" required placeholder="Resident Name" />
+                </div>
+                <div>
+                  <label class="field-label" for="r1EditPhone" data-i18n="phoneLabel">Phone Number</label>
+                  <input id="r1EditPhone" type="text" required placeholder="+919381431855" />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-outline btn-block" data-i18n="saveHouseBtn">
+                Save Phone &amp; Name
+              </button>
+            </form>
+          </div>
+
+          <!-- Searchable Directory -->
+          <div class="card">
+            <h2 class="card-title" data-i18n="devoteeDirTitle">👥 Registered Devotees &amp; Houses Directory</h2>
+            <input id="devoteeSearchInput" type="text" placeholder="Search by house #, name, or phone..." style="margin-bottom:12px;" />
+            <div id="devoteesDirectoryList" class="item-list"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="./admin.js"></script>
+</body>
+</html>

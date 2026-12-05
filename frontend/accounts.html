@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#9B2226" />
+  <title>Mana Gudi Accounts | మన గుడి అకౌంట్స్</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;600;700&family=Noto+Serif+Telugu:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-header">
+      <svg class="toran-accent" viewBox="0 0 400 8" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0,1 Q25,8 50,1 Q75,8 100,1 Q125,8 150,1 Q175,8 200,1 Q225,8 250,1 Q275,8 300,1 Q325,8 350,1 Q375,8 400,1" fill="none" stroke="#FDE68A" stroke-width="1.5" />
+      </svg>
+      <div class="header-row">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <path d="M12 3C12 3 9.5 6.2 9.5 8.2C9.5 9.6 10.6 10.7 12 10.7C13.4 10.7 14.5 9.6 14.5 8.2C14.5 6.2 12 3 12 3Z" fill="#FDE68A"/>
+              <path d="M4 13.5C4 17.2 7.6 19.5 12 19.5C16.4 19.5 20 17.2 20 13.5H4Z" fill="#F59E0B" stroke="#FDE68A" stroke-width="1.2"/>
+              <path d="M8 21H16" stroke="#FDE68A" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <div>
+            <h1 data-i18n="accountsTitle">Mana Gudi — Accounts</h1>
+            <p data-i18n="accountsSubtitle">Role 2: అకౌంట్స్</p>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="lockAccountsBtn" class="lang-btn hidden" type="button" data-i18n="lockBtn">🔒 Lock</button>
+          <button id="langToggle" class="lang-btn" type="button">తెలుగు / EN</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- 4-Digit PIN Gate -->
+      <section id="pinGate" class="card" style="max-width:420px;margin:24px auto;width:100%;">
+        <h2 class="card-title" data-i18n="pinGateTitle">🔐 Accounts Access (Role 2)</h2>
+        <p style="margin-top:0;color:var(--muted);font-size:0.95rem;" data-i18n="pinGateSubtitle">
+          Enter the 4-digit Accounts PIN to view the financial ledger, contributions, and expenses.
+        </p>
+        <form id="pinForm" class="form-grid">
+          <div>
+            <label class="field-label" for="pinInput" data-i18n="pinLabel">4-Digit PIN</label>
+            <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="4" required placeholder="••••" />
+            <div id="pinError" class="hidden" style="color:var(--pend-text);font-size:0.86rem;font-weight:700;margin-top:4px;"></div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" data-i18n="unlockBtn">
+            Unlock Accounts View
+          </button>
+        </form>
+      </section>
+
+      <!-- ==================== ROLE 2: 3-TAB FINANCIAL LEDGER ==================== -->
+      <div id="accountsMain" class="hidden">
+        <!-- Sticky Financial Summary Strip + 3-Tab Switcher -->
+        <div class="admin-sticky-nav">
+          <div class="admin-summary-strip" aria-label="Financial Summary">
+            <div class="admin-summary-item">
+              <small data-i18n="totalCollectedLabel">మొత్తం ఆదాయం</small>
+              <strong id="totalCollected" style="color:var(--paid-text);">₹0</strong>
+            </div>
+            <div class="admin-summary-item">
+              <small data-i18n="totalSpentLabel">మొత్తం ఖర్చు</small>
+              <strong id="totalExpenses" style="color:var(--pend-text);">₹0</strong>
+            </div>
+            <div class="admin-summary-item">
+              <small data-i18n="netBalanceLabel">నిల్వ / Balance</small>
+              <strong id="totalBalance">₹0</strong>
+            </div>
+          </div>
+
+          <nav class="admin-tabs-bar three-col-tabs" aria-label="Accounts Sections">
+            <button type="button" class="admin-tab-btn active" data-tab="overview">
+              <span>📊</span>
+              <span data-i18n="tabOverview">ఖాతా సారాంశం</span>
+            </button>
+            <button type="button" class="admin-tab-btn" data-tab="add-expense">
+              <span>📒</span>
+              <span data-i18n="tabAddExpense">ఖర్చు నమోదు</span>
+            </button>
+            <button type="button" class="admin-tab-btn" data-tab="ledger">
+              <span>📜</span>
+              <span data-i18n="tabLedger">లెడ్జర్</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- ==================== TAB 1: ఖాతా సారాంశం (OVERVIEW) ==================== -->
+        <section id="tab-overview" class="acc-tab-panel" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="card">
+            <h2 class="card-title">
+              <span data-i18n="r2SummaryTitle">📊 Collections vs. Expenses Breakdown</span>
+              <button type="button" id="openReceiptBtn" class="btn btn-accent btn-sm" data-i18n="generateReceiptBtn">
+                🧾 Monthly Receipt
+              </button>
+            </h2>
+            <div class="balance-grid">
+              <div class="stat-pill">
+                <small data-i18n="cashInHandLabel">Cash in Hand</small>
+                <strong id="cashInHand">₹0</strong>
+              </div>
+              <div class="stat-pill">
+                <small data-i18n="bankBalanceLabel">Bank (UPI)</small>
+                <strong id="bankBalance">₹0</strong>
+              </div>
+              <div class="stat-pill">
+                <small data-i18n="cashSpentLabel">Spent from Cash</small>
+                <strong id="r2CashSpent">₹0</strong>
+              </div>
+              <div class="stat-pill">
+                <small data-i18n="bankSpentLabel">Spent from Bank</small>
+                <strong id="r2BankSpent">₹0</strong>
+              </div>
+            </div>
+            <div class="stat-pill" style="margin-top:10px;">
+              <small data-i18n="entriesCountLabel">Total Logged Expense Bills</small>
+              <strong id="r2LoggedCount">0</strong>
+            </div>
+          </div>
+
+          <!-- Pending Bills from Organizer -->
+          <div class="card">
+            <h2 class="card-title">
+              <span data-i18n="r2PendingBillsTitle">📥 Bills Passed by Organizer</span>
+              <span class="badge badge-pending" id="pendingBillsBadge">0</span>
+            </h2>
+            <div id="pendingBillsList" class="item-list"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: ఖర్చు నమోదు (ADD EXPENSE) ==================== -->
+        <section id="tab-add-expense" class="acc-tab-panel hidden" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="card">
+            <h2 class="card-title" data-i18n="r2LogExpenseTitle">📒 Record Temple Expense</h2>
+            <form id="expenseForm" class="form-grid">
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="exWhere" data-i18n="whereItWentLabel">Title / Category (Where it went)</label>
+                  <input id="exWhere" type="text" required placeholder="e.g. Flowers, Priest Dakshina, Electricity" />
+                </div>
+                <div>
+                  <label class="field-label" for="exAmount" data-i18n="amountLabel">Amount (₹)</label>
+                  <input id="exAmount" type="number" min="1" required placeholder="500" />
+                </div>
+              </div>
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="exSource" data-i18n="paidFromLabel">Paid From</label>
+                  <select id="exSource">
+                    <option value="cash">Cash in Hand</option>
+                    <option value="bank">Bank Account (UPI)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="exDate" data-i18n="dateLabel">Date</label>
+                  <input id="exDate" type="date" required />
+                </div>
+              </div>
+              <div>
+                <label class="field-label" for="exWhy" data-i18n="whyLabel">Notes / Purpose</label>
+                <textarea id="exWhy" rows="2" required placeholder="Describe why this expense was made..."></textarea>
+              </div>
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="exFile" data-i18n="billPhotoUploadLabel">Upload Bill Photo (Optional)</label>
+                  <input id="exFile" type="file" accept="image/*,.pdf" />
+                </div>
+                <div>
+                  <label class="field-label" for="exBillUrl" data-i18n="billUrlLabel">Or Bill Photo URL</label>
+                  <input id="exBillUrl" type="url" placeholder="https://..." />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block" data-i18n="logExpenseBtn">
+                Save Expense &amp; Update Balance
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 3: లెడ్జర్ (FULL LEDGER) ==================== -->
+        <section id="tab-ledger" class="acc-tab-panel hidden" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="card">
+            <h2 class="card-title" data-i18n="fullLedgerTitle">📜 Full Financial Ledger (Date &amp; Time)</h2>
+            <div class="form-grid two-col" style="margin-bottom:12px;">
+              <input id="ledgerSearchInput" type="text" placeholder="Search house, devotee, or expense..." />
+              <div class="chip-row" id="ledgerFilterChips">
+                <button type="button" class="chip active" data-type="all" data-i18n="filterAll">All</button>
+                <button type="button" class="chip" data-type="income" data-i18n="filterIncome">Income</button>
+                <button type="button" class="chip" data-type="expense" data-i18n="filterExpense">Expense</button>
+              </div>
+            </div>
+            <div id="fullLedgerList" class="item-list"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Monthly Summary / Receipt Modal -->
+  <div id="receiptModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 style="margin-top:0;color:var(--primary-dark);" data-i18n="receiptTitle">
+        🛕 Mana Gudi — Monthly Financial Summary
+      </h3>
+      <div id="receiptBody"></div>
+      <div class="no-print" style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;">
+        <button type="button" onclick="window.print()" class="btn btn-primary btn-sm" data-i18n="printBtn">🖨 Print / Save PDF</button>
+        <button type="button" id="closeReceiptBtn" class="btn btn-outline btn-sm" data-i18n="closeBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="./accounts.js"></script>
+</body>
+</html>

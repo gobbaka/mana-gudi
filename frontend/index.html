@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#9B2226" />
+  <title>Mana Gudi | మన గుడి</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;600;700&family=Noto+Serif+Telugu:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-header">
+      <svg class="toran-accent" viewBox="0 0 400 8" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0,1 Q25,8 50,1 Q75,8 100,1 Q125,8 150,1 Q175,8 200,1 Q225,8 250,1 Q275,8 300,1 Q325,8 350,1 Q375,8 400,1" fill="none" stroke="#FDE68A" stroke-width="1.5" />
+      </svg>
+      <div class="header-row">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <path d="M12 3C12 3 9.5 6.2 9.5 8.2C9.5 9.6 10.6 10.7 12 10.7C13.4 10.7 14.5 9.6 14.5 8.2C14.5 6.2 12 3 12 3Z" fill="#FDE68A"/>
+              <path d="M4 13.5C4 17.2 7.6 19.5 12 19.5C16.4 19.5 20 17.2 20 13.5H4Z" fill="#F59E0B" stroke="#FDE68A" stroke-width="1.2"/>
+              <path d="M8 21H16" stroke="#FDE68A" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <div>
+            <h1 data-i18n="appTitle">Mana Gudi</h1>
+            <p data-i18n="appSubtitle">Community Temple Seva</p>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="langToggle" class="lang-btn" type="button">తెలుగు / EN</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== FIRST-TIME ACCOUNT SETUP ==================== -->
+    <main class="main-content">
+      <section id="loginSection" class="card hidden" style="max-width:520px;margin:20px auto;width:100%;">
+        <h2 class="card-title" data-i18n="loginTitle">🙏 First-Time Account Setup</h2>
+        <p style="margin-top:0;color:var(--muted);font-size:0.95rem;" data-i18n="loginSubtitle">
+          Enter your Name and 10-digit mobile number once to create your Mana Gudi devotee account.
+        </p>
+        <form id="devoteeLoginForm" class="form-grid">
+          <div>
+            <label class="field-label" for="loginName" data-i18n="nameLabel">Name (పేరు)</label>
+            <input id="loginName" type="text" required placeholder="e.g. Venkateswara Rao" />
+          </div>
+          <div>
+            <label class="field-label" for="loginPhone" data-i18n="phoneLabel">Phone Number (ఫోన్ నంబర్)</label>
+            <input id="loginPhone" type="tel" inputmode="numeric" maxlength="13" required placeholder="10-digit mobile (e.g. 9381431855)" />
+            <div id="loginError" class="hidden" style="color:var(--pend-text);font-size:0.86rem;font-weight:700;margin-top:4px;"></div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" data-i18n="loginBtn">
+            Create Account &amp; Continue
+          </button>
+        </form>
+      </section>
+
+      <!-- ==================== LOGGED-IN DEVOTEE DASHBOARD (ROLE 3 — 3-TAB MOBILE UI) ==================== -->
+      <div id="devoteeDashboard" class="hidden">
+        <!-- Sticky Welcome Strip + 3-Tab Navigation -->
+        <div class="admin-sticky-nav">
+          <div class="admin-summary-strip" style="grid-template-columns:1.4fr 1fr 1fr;" aria-label="Devotee Welcome & Temple Balance">
+            <div class="admin-summary-item">
+              <small id="myHouseIdentity">—</small>
+              <strong id="myHousePhone" style="font-size:0.85rem;color:var(--muted);">—</strong>
+            </div>
+            <div class="admin-summary-item">
+              <small data-i18n="currentStatusLabel">Status</small>
+              <strong id="myHouseStatusText">—</strong>
+            </div>
+            <div class="admin-summary-item">
+              <small data-i18n="totalBalanceShort">Temple Balance</small>
+              <strong id="totalBalance">₹0</strong>
+            </div>
+          </div>
+
+          <nav class="admin-tabs-bar three-col-tabs" aria-label="Devotee Sections">
+            <button type="button" class="admin-tab-btn active" data-tab="contribute">
+              <span>🙏</span>
+              <span data-i18n="tabContribute">చందా</span>
+            </button>
+            <button type="button" class="admin-tab-btn" data-tab="receipts">
+              <span>📜</span>
+              <span data-i18n="tabReceipts">నా విరాళాలు</span>
+            </button>
+            <button type="button" class="admin-tab-btn" data-tab="temple">
+              <span>🪔</span>
+              <span data-i18n="tabTemple">గుడి &amp; కార్యక్రమాలు</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- ==================== TAB 1: చందా (CONTRIBUTE) ==================== -->
+        <section id="tab-contribute" class="pub-tab-panel" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="card">
+            <h2 class="card-title" data-i18n="myHouseTitle">🙏 Temple Seva Contribution (₹50 Min)</h2>
+            <div class="upi-box">
+              <div style="font-weight:800;font-size:1.08rem;color:var(--primary-dark);" data-i18n="upiPayHeading">
+                📷 Temple UPI Scanner (స్కానర్ / UPI చెల్లింపు)
+              </div>
+              <div style="margin:6px 0 10px;font-size:0.92rem;color:var(--muted);">
+                <span data-i18n="upiIdLabel">Temple UPI ID:</span> <strong id="templeUpiIdText">8179775841@ybl</strong>
+                <button type="button" id="copyUpiIdBtn" class="btn btn-soft btn-sm" style="margin-left:6px;min-height:32px;padding:4px 10px;font-size:0.8rem;" data-i18n="copyUpiBtn">
+                  📋 Copy UPI ID
+                </button>
+                <span id="templePayeeNameText" style="display:block;font-size:0.84rem;color:var(--primary-dark);font-weight:700;margin-top:4px;">GOBBAKA PRADEEP</span>
+              </div>
+
+              <!-- QR Scanner Display (Role 1 uploaded QR or ./phonepe_qr.png with fallback) -->
+              <div style="display:inline-flex;flex-direction:column;align-items:center;background:#fff;border:1.5px solid var(--border);border-radius:14px;padding:12px;margin-bottom:12px;max-width:240px;width:100%;">
+                <img
+                  id="upiQrImg"
+                  src="./phonepe_qr.png"
+                  alt="Mana Gudi Temple UPI QR Code (8179775841@ybl)"
+                  width="168"
+                  height="168"
+                  style="border-radius:8px;display:block;object-fit:contain;"
+                  onerror="this.classList.add('hidden');document.getElementById('upiQrFallback').classList.remove('hidden');"
+                />
+                <div id="upiQrFallback" class="hidden" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0;">
+                  <svg width="132" height="132" viewBox="0 0 100 100" aria-label="UPI QR Fallback">
+                    <rect width="100" height="100" fill="#fff"/>
+                    <rect x="6" y="6" width="26" height="26" fill="none" stroke="#1c1917" stroke-width="5"/>
+                    <rect x="13" y="13" width="12" height="12" fill="#9b2226"/>
+                    <rect x="68" y="6" width="26" height="26" fill="none" stroke="#1c1917" stroke-width="5"/>
+                    <rect x="75" y="13" width="12" height="12" fill="#9b2226"/>
+                    <rect x="6" y="68" width="26" height="26" fill="none" stroke="#1c1917" stroke-width="5"/>
+                    <rect x="13" y="75" width="12" height="12" fill="#9b2226"/>
+                    <rect x="40" y="10" width="8" height="8" fill="#1c1917"/>
+                    <rect x="52" y="18" width="8" height="8" fill="#1c1917"/>
+                    <rect x="40" y="40" width="20" height="20" rx="3" fill="#9b2226"/>
+                    <rect x="12" y="42" width="10" height="10" fill="#1c1917"/>
+                    <rect x="70" y="44" width="14" height="8" fill="#1c1917"/>
+                    <rect x="44" y="70" width="10" height="10" fill="#1c1917"/>
+                    <rect x="66" y="66" width="22" height="22" fill="none" stroke="#1c1917" stroke-width="4"/>
+                  </svg>
+                  <div style="font-size:0.86rem;font-weight:800;color:var(--primary-dark);">8179775841@ybl</div>
+                  <div style="font-size:0.78rem;color:var(--muted);">GOBBAKA PRADEEP</div>
+                </div>
+                <small style="margin-top:6px;color:var(--muted);font-weight:700;" data-i18n="scanAnyUpiLabel">
+                  Scan with PhonePe, GPay, Paytm or any UPI app
+                </small>
+              </div>
+
+              <div style="max-width:340px;margin:0 auto 10px;">
+                <label class="field-label" for="pubAmountInput" data-i18n="amountMin50Label" style="text-align:left;">
+                  Contribution Amount (₹50 Min)
+                </label>
+                <input id="pubAmountInput" type="number" min="50" step="1" value="50" required placeholder="50" />
+                <div class="chip-row" style="justify-content:center;margin-top:8px;" id="pubAmountQuickChips">
+                  <button type="button" class="chip active" data-amount="50">₹50</button>
+                  <button type="button" class="chip" data-amount="100">₹100</button>
+                  <button type="button" class="chip" data-amount="250">₹250</button>
+                  <button type="button" class="chip" data-amount="500">₹500</button>
+                </div>
+                <div id="pubAmountError" class="hidden" style="color:var(--pend-text);font-size:0.85rem;font-weight:700;margin-top:4px;text-align:left;"></div>
+              </div>
+
+              <div style="max-width:340px;margin:0 auto 12px;">
+                <input id="pubUpiRef" type="text" placeholder="Optional UPI Ref / UTR (e.g. 43219876)" />
+              </div>
+
+              <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;max-width:420px;margin:0 auto;">
+                <a
+                  id="phonepeUpiLink"
+                  href="upi://pay?pa=8179775841@ybl&pn=GOBBAKA%20PRADEEP&cu=INR"
+                  class="btn btn-accent"
+                  style="flex:1;min-width:190px;text-decoration:none;"
+                  data-i18n="payPhonePeBtn"
+                >
+                  📱 Pay with PhonePe / UPI App
+                </a>
+                <button type="button" id="pubPayUpiBtn" class="btn btn-primary" style="flex:1;min-width:190px;" data-i18n="payUpiBtn">
+                  📲 Confirm UPI Payment
+                </button>
+              </div>
+
+              <div id="upiReturnBanner" class="hidden" style="margin-top:10px;padding:8px 12px;border-radius:10px;background:#fff;border:1px solid #d97706;font-size:0.88rem;font-weight:700;color:var(--primary-dark);">
+                <span data-i18n="upiReturnPrompt">Completed payment in your UPI app? Tap "Confirm UPI Payment" above to generate your Seva Receipt.</span>
+              </div>
+            </div>
+
+            <!-- Seva Receipt Summary Block (shown after ₹50+ contribution) -->
+            <div id="sevaReceiptCard" class="seva-receipt-card hidden" aria-live="polite">
+              <div style="font-weight:800;font-size:1rem;color:var(--primary);margin-bottom:6px;" data-i18n="sevaReceiptTitle">
+                🪔 Seva Receipt (సేవా రసీదు)
+              </div>
+              <div class="seva-receipt-row">
+                <span data-i18n="receiptHouseLabel">House &amp; Devotee</span>
+                <strong id="srHouse">—</strong>
+              </div>
+              <div class="seva-receipt-row">
+                <span data-i18n="receiptAmountLabel">Contribution</span>
+                <strong id="srAmount" style="color:var(--paid-text);">—</strong>
+              </div>
+              <div class="seva-receipt-row">
+                <span data-i18n="receiptDateTimeLabel">Date &amp; Time</span>
+                <strong id="srDateTime">—</strong>
+              </div>
+              <div class="seva-receipt-row">
+                <span data-i18n="receiptModeLabel">Mode / Ref</span>
+                <strong id="srMode">—</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: నా విరాళాలు (MY RECEIPTS) ==================== -->
+        <section id="tab-receipts" class="pub-tab-panel hidden" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="card">
+            <h2 class="card-title" data-i18n="myHistoryTitle">📜 My Contribution History &amp; Receipts</h2>
+            <div class="stat-pill" style="margin-bottom:12px;">
+              <small data-i18n="lastContributionLabel">Latest Contribution</small>
+              <div id="myHouseMeta" style="font-size:0.92rem;font-weight:700;color:var(--primary-dark);">—</div>
+            </div>
+            <div id="myPaymentsList" class="item-list"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 3: గుడి & కార్యక్రమాలు (TEMPLE & SCHEDULES) ==================== -->
+        <section id="tab-temple" class="pub-tab-panel hidden" style="display:flex;flex-direction:column;gap:16px;">
+          <!-- Temple Gallery Photos (Read-Only) -->
+          <div class="card">
+            <h2 class="card-title" data-i18n="templeGalleryTitle">🖼️ Temple Gallery (ఆలయ ఫోటోలు)</h2>
+            <div id="pubGalleryGrid" class="gallery-grid"></div>
+          </div>
+
+          <!-- Upcoming Poojas & Bhajans (Read-Only) -->
+          <div class="card">
+            <h2 class="card-title" data-i18n="upcomingEventsTitle">🪔 Upcoming Poojas &amp; Bhajans</h2>
+            <div id="eventsList" class="item-list"></div>
+          </div>
+
+          <!-- Transparent Temple Balance & Expenses (Read-Only) -->
+          <div class="card">
+            <h2 class="card-title" data-i18n="expensesTitle">🧾 Transparent Temple Expenses</h2>
+            <div class="balance-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:12px;">
+              <div class="stat-pill">
+                <small data-i18n="cashInHandLabel">Cash in Hand</small>
+                <strong id="cashInHand">₹0</strong>
+              </div>
+              <div class="stat-pill">
+                <small data-i18n="bankBalanceLabel">Bank (UPI)</small>
+                <strong id="bankBalance">₹0</strong>
+              </div>
+            </div>
+            <div id="expensesList" class="item-list"></div>
+          </div>
+        </section>
+
+        <!-- Subtle secondary Switch Account / Logout link -->
+        <div style="text-align:center;padding:12px 0 16px;">
+          <button id="logoutBtn" type="button" data-i18n="switchUserBtn" style="background:none;border:none;color:var(--muted);text-decoration:underline;font-size:0.88rem;cursor:pointer;">
+            Switch Account / Logout
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="./public.js"></script>
+</body>
+</html>

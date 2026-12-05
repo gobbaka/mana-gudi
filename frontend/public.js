@@ -12,6 +12,15 @@ const SHARED_HOUSES_KEY = "mana_gudi_shared_houses";
 const LOCAL_PAYMENTS_KEY = "mana_gudi_local_payments";
 const UPI_CONFIG_KEY = "mana_gudi_upi_config";
 const GALLERY_STORAGE_KEY = "mana_gudi_gallery";
+const CLIENT_SCHEMA_KEY = "mana_gudi_schema_v";
+const CLIENT_SCHEMA_VERSION = "prod-v1";
+
+if (localStorage.getItem(CLIENT_SCHEMA_KEY) !== CLIENT_SCHEMA_VERSION) {
+  localStorage.removeItem(SHARED_HOUSES_KEY);
+  localStorage.removeItem(LOCAL_PAYMENTS_KEY);
+  localStorage.removeItem("mana_gudi_shared_dialer");
+  localStorage.setItem(CLIENT_SCHEMA_KEY, CLIENT_SCHEMA_VERSION);
+}
 
 const I18N = {
   en: {

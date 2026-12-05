@@ -8,6 +8,16 @@ const ACCOUNTS_PIN = "1436";
 const ACCOUNTS_UNLOCK_KEY = "mana_gudi_role2_unlocked";
 const SHARED_PAYMENTS_KEY = "mana_gudi_local_payments";
 const SHARED_EXPENSES_KEY = "mana_gudi_local_expenses";
+const CLIENT_SCHEMA_KEY = "mana_gudi_schema_v";
+const CLIENT_SCHEMA_VERSION = "prod-v1";
+
+if (localStorage.getItem(CLIENT_SCHEMA_KEY) !== CLIENT_SCHEMA_VERSION) {
+  localStorage.removeItem("mana_gudi_shared_houses");
+  localStorage.removeItem(SHARED_PAYMENTS_KEY);
+  localStorage.removeItem(SHARED_EXPENSES_KEY);
+  localStorage.removeItem("mana_gudi_shared_dialer");
+  localStorage.setItem(CLIENT_SCHEMA_KEY, CLIENT_SCHEMA_VERSION);
+}
 
 const I18N = {
   en: {

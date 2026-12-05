@@ -1,4 +1,4 @@
-const CACHE_NAME = "mana-gudi-v4";
+const CACHE_NAME = "mana-gudi-v5";
 const API_ORIGIN = "http://127.0.0.1:8080";
 const ASSETS = [
   "./",
@@ -20,7 +20,11 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener("fetch", (event) => {

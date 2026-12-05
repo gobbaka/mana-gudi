@@ -326,7 +326,7 @@ function renderDashboard() {
   if (!d) return;
   $("totalBalance").textContent = formatINR(d.total_collected !== undefined ? d.total_collected : d.total_balance);
   if ($("totalHousesCount")) {
-    $("totalHousesCount").textContent = d.total_houses || state.houses.length || 100;
+    $("totalHousesCount").textContent = d.total_houses ?? state.houses.length;
   }
   $("housesPendingCount").textContent = d.houses_pending || 0;
 }
@@ -334,6 +334,11 @@ function renderDashboard() {
 function populateRole1HouseSelect() {
   const r1Sel = $("r1HouseSelect");
   const prevR1 = r1Sel.value;
+  if (!state.houses.length) {
+    r1Sel.innerHTML = `<option value="">-- No houses registered yet --</option>`;
+    syncRole1HouseEditor();
+    return;
+  }
   r1Sel.innerHTML = state.houses
     .map((h) => {
       const name = state.lang === "te" ? h.resident_name_te || h.resident_name : h.resident_name;
@@ -345,9 +350,13 @@ function populateRole1HouseSelect() {
 }
 
 function syncRole1HouseEditor() {
-  const num = Number($("r1HouseSelect").value || 1);
+  const num = Number($("r1HouseSelect").value || 0);
   const house = state.houses.find((h) => h.house_number === num);
-  if (!house) return;
+  if (!house) {
+    $("r1EditName").value = "";
+    $("r1EditPhone").value = "";
+    return;
+  }
   $("r1EditName").value = house.resident_name || "";
   $("r1EditPhone").value = house.phone || "";
 }
@@ -486,47 +495,20 @@ function renderPayments() {
         .join("");
 }
 
-const PRIORITY_SMS_TARGETS = ["9381431855", "9963374181"];
-
 function renderSendAllPendingControls() {
   const container = $("smsSendAllContainer");
   if (!container) return;
 
   const bodyText = buildGeneralReminderBody();
-  const priorityPhones = extractUniqueIndianPhones(PRIORITY_SMS_TARGETS, (p) => p);
-  const priorityCombinedHref = buildBatchSmsHref(priorityPhones, bodyText);
-  const priorityCombinedLabel =
-    state.lang === "te"
-      ? `నేరుగా SMS (${priorityPhones.join(", ")})`
-      : `Send SMS (${priorityPhones.join(", ")})`;
-
-  const priorityHtml = `
-    <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:10px;">
-      <div style="font-size:0.82rem;font-weight:700;color:var(--primary-dark);margin-bottom:6px;">
-        ${state.lang === "te" ? "త్వరిత SMS (Direct Native SMS)" : "Quick Direct Native SMS"}
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        <a href="${priorityCombinedHref}" class="btn btn-primary btn-sm" style="text-decoration:none;">💬 ${priorityCombinedLabel}</a>
-        ${priorityPhones
-          .map(
-            (ph) =>
-              `<a href="${buildBatchSmsHref([ph], bodyText)}" class="btn btn-soft btn-sm" style="text-decoration:none;">💬 ${ph}</a>`
-          )
-          .join("")}
-      </div>
-    </div>
-  `;
-
   const pendingHouses = state.houses.filter((h) => h.status !== "paid" && h.status !== "advance");
   const pendingPhones = extractUniqueIndianPhones(pendingHouses, (h) => h.phone);
 
   if (!pendingPhones.length) {
-    container.innerHTML = `
-      ${priorityHtml}
-      <div style="font-size:0.86rem;color:var(--paid-text);font-weight:700;">✓ ${
-        state.lang === "te" ? "పెండింగ్ ఇళ్ల ఫోన్ నంబర్లు లేవు." : "No pending houses with valid 10-digit numbers."
-      }</div>
-    `;
+    container.innerHTML = `<div style="font-size:0.86rem;color:var(--muted);font-weight:700;">${
+      state.lang === "te"
+        ? "పెండింగ్ ఇళ్ల ఫోన్ నంబర్లు ఏవీ లేవు."
+        : "No pending houses with valid 10-digit numbers in database."
+    }</div>`;
     return;
   }
 
@@ -552,7 +534,6 @@ function renderSendAllPendingControls() {
           .join("");
 
   container.innerHTML = `
-    ${priorityHtml}
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
       ${batchLinksHtml}
     </div>
@@ -563,14 +544,17 @@ function renderAutoDialerQueue() {
   renderSendAllPendingControls();
   const ds = state.dialerStatus;
   if (!ds) return;
-  $("dialerTestReceiver").textContent = ds.test_receiver_phone || "+919381431855";
   const counts = ds.counts || {};
   $("dialerQueuedCount").textContent = `${(counts.queued || 0) + (counts.calling || 0)}`;
 
   const tbody = $("smsQueueBody");
   const rows = ds.queue || [];
   if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="3" style="padding:10px 4px;color:var(--muted);">SMS list is empty. Click "Load Pending SMS List" to show pending houses (starting with H-001 → +919381431855).</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="3" style="padding:10px 4px;color:var(--muted);">${
+      state.lang === "te"
+        ? "పెండింగ్ SMS జాబితా ఖాళీగా ఉంది."
+        : "No pending houses in SMS list. Click \"Load Pending SMS List\" after devotees register."
+    }</td></tr>`;
     return;
   }
 
@@ -608,10 +592,7 @@ function renderNewEventSmsBanner() {
   }
 
   const devoteesWithPhone = state.houses.filter((h) => Boolean(formatPhoneForSms(h.phone)));
-  const combinedRecipients = extractUniqueIndianPhones(
-    [...PRIORITY_SMS_TARGETS.map((p) => ({ phone: p })), ...devoteesWithPhone],
-    (item) => item.phone
-  );
+  const combinedRecipients = extractUniqueIndianPhones(devoteesWithPhone, (h) => h.phone);
 
   const title = state.lang === "te" ? ev.title_te || ev.title : ev.title;
   const evBody = buildEventSmsBody(ev);
@@ -625,7 +606,11 @@ function renderNewEventSmsBanner() {
       ? `అందరికీ ఈవెంట్ SMS (${combinedRecipients.length})`
       : `Send Event SMS to All (${combinedRecipients.length})`;
 
-  const batchButtons = batches.length === 1
+  const batchButtons = !batches.length
+    ? `<span style="font-size:0.85rem;color:var(--muted);">${
+        state.lang === "te" ? "నమోదైన భక్తుల ఫోన్ నంబర్లు ఇంకా లేవు." : "No registered devotee phone numbers yet."
+      }</span>`
+    : batches.length === 1
     ? `<a href="${buildBatchSmsHref(batches[0], evBody)}" class="btn btn-primary btn-sm" style="text-decoration:none;">📲 ${sendAllEvLabel}</a>`
     : batches
         .map((batch, bIdx) => {
@@ -639,14 +624,6 @@ function renderNewEventSmsBanner() {
         })
         .join("");
 
-  const priorityPhones = extractUniqueIndianPhones(PRIORITY_SMS_TARGETS, (p) => p);
-  const priorityIndividualLinks = priorityPhones
-    .map(
-      (ph) =>
-        `<a href="${buildBatchSmsHref([ph], evBody)}" class="btn btn-soft btn-sm" style="text-decoration:none;">💬 ${ph}</a>`
-    )
-    .join("");
-
   banner.className = "seva-receipt-card";
   banner.innerHTML = `
     <div style="font-weight:800;font-size:0.98rem;color:var(--primary);margin-bottom:4px;">${heading}</div>
@@ -656,7 +633,6 @@ function renderNewEventSmsBanner() {
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
       ${batchButtons}
-      ${priorityIndividualLinks}
     </div>
   `;
 }

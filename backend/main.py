@@ -166,7 +166,7 @@ def devotee_login(payload: DevoteeLoginRequest):
         return {"house": _serialize(existing), "is_new": False}
 
     last_house = db.houses.find_one(sort=[("house_number", -1)])
-    next_num = (last_house["house_number"] if last_house else 100) + 1
+    next_num = (last_house["house_number"] if last_house else 0) + 1
     new_house = {
         "house_number": next_num,
         "house_code": f"H-{next_num:03d}",
@@ -638,8 +638,8 @@ async def _generate_telugu_mp3(house_number: int, script_te: str) -> tuple[Optio
 def _get_temple_config(db) -> dict:
     cfg = db.settings.find_one({"_id": "temple_config"}) or {}
     return {
-        "caller_phone": cfg.get("caller_phone", "+918179775841"),
-        "test_receiver_phone": cfg.get("test_receiver_phone", "+919381431855"),
+        "caller_phone": cfg.get("caller_phone", ""),
+        "test_receiver_phone": cfg.get("test_receiver_phone", ""),
         "auto_dialer_active": bool(cfg.get("auto_dialer_active", False)),
     }
 

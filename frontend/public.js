@@ -459,7 +459,7 @@ function initHandlers() {
       const sharedHouses = JSON.parse(localStorage.getItem(SHARED_HOUSES_KEY) || "[]");
       let found = sharedHouses.find((h) => h.phone === normalizedPhone);
       if (!found) {
-        const nextNum = sharedHouses.length > 0 ? Math.max(...sharedHouses.map((h) => h.house_number)) + 1 : 101;
+        const nextNum = sharedHouses.length > 0 ? Math.max(...sharedHouses.map((h) => h.house_number)) + 1 : 1;
         found = {
           house_number: nextNum,
           house_code: `H-${String(nextNum).padStart(3, "0")}`,

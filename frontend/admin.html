@@ -65,7 +65,7 @@
           <div class="admin-summary-strip" aria-label="Quick Summary">
             <div class="admin-summary-item">
               <small data-i18n="totalHousesLabel">Total Houses</small>
-              <strong id="totalHousesCount">100</strong>
+              <strong id="totalHousesCount">0</strong>
             </div>
             <div class="admin-summary-item">
               <small data-i18n="housesPendingLabel">Pending</small>
@@ -137,11 +137,7 @@
             <h2 class="card-title">
               <span data-i18n="smsQueueTitle">💬 Direct SMS Reminders</span>
             </h2>
-            <div class="balance-grid" style="margin-top:0;margin-bottom:12px;grid-template-columns:repeat(2,1fr);">
-              <div class="stat-pill">
-                <small data-i18n="testReceiverLabel">Test Receiver (H-001)</small>
-                <strong id="dialerTestReceiver">+919381431855</strong>
-              </div>
+            <div class="balance-grid" style="margin-top:0;margin-bottom:12px;grid-template-columns:1fr;">
               <div class="stat-pill">
                 <small data-i18n="queuedCountLabel">Pending Houses</small>
                 <strong id="dialerQueuedCount">0</strong>
@@ -370,7 +366,7 @@
                 </div>
                 <div>
                   <label class="field-label" for="r1EditPhone" data-i18n="phoneLabel">Phone Number</label>
-                  <input id="r1EditPhone" type="text" required placeholder="+919381431855" />
+                  <input id="r1EditPhone" type="text" required placeholder="+91XXXXXXXXXX" />
                 </div>
               </div>
               <button type="submit" class="btn btn-outline btn-block" data-i18n="saveHouseBtn">

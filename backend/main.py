@@ -253,7 +253,10 @@ def health_check():
     try:
         client = get_client()
         client.admin.command("ping")
-        return {"status": "ok", "db_connected": True, "database": DB_NAME}
+        return JSONResponse(
+            status_code=200,
+            content={"status": "ok", "db_connected": True, "database": DB_NAME},
+        )
     except Exception as exc:
         return JSONResponse(
             status_code=503,

@@ -32,16 +32,16 @@ def _build_ssl_context() -> ssl.SSLContext:
 def get_client() -> MongoClient:
     global _client
     if _client is None:
-        kwargs = {
+        base_kwargs = {
             "tls": True,
             "tlsCAFile": certifi.where(),
             "tlsAllowInvalidCertificates": True,
             "serverSelectionTimeoutMS": 20000,
         }
-        sig = inspect.signature(MongoClient.__init__)
-        if "ssl_context" in sig.parameters:
-            kwargs["ssl_context"] = _build_ssl_context()
-        _client = MongoClient(MONGODB_URI, **kwargs)
+        try:
+            _client = MongoClient(MONGODB_URI, ssl_context=_build_ssl_context(), **base_kwargs)
+        except Exception:
+            _client = MongoClient(MONGODB_URI, **base_kwargs)
     return _client
 
 

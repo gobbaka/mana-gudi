@@ -198,18 +198,11 @@ async function loadAllData() {
     localStorage.setItem(SHARED_PAYMENTS_KEY, JSON.stringify(state.payments));
     localStorage.setItem(SHARED_EXPENSES_KEY, JSON.stringify(state.expenses));
   } catch (err) {
-    state.payments = JSON.parse(localStorage.getItem(SHARED_PAYMENTS_KEY) || "[]");
-    state.expenses = JSON.parse(localStorage.getItem(SHARED_EXPENSES_KEY) || "[]");
-    const totalCollected = state.payments.reduce((s, p) => s + Number(p.amount || 0), 0);
-    const totalExpenses = state.expenses.filter((e) => e.status === "logged").reduce((s, e) => s + Number(e.amount || 0), 0);
-    state.dashboard = {
-      total_collected: totalCollected,
-      total_expenses: totalExpenses,
-      total_balance: totalCollected - totalExpenses,
-      cash_in_hand: 0,
-      bank_balance: totalCollected - totalExpenses,
-    };
-    showToast(`Offline fallback: ${err.message}`);
+    state.dashboard = { total_collected: 0, total_expenses: 0, total_balance: 0, cash_in_hand: 0, bank_balance: 0 };
+    state.payments = [];
+    state.expenses = [];
+    state.expenseSummary = {};
+    showToast(`Database unavailable: ${err.message}`);
   }
 
   renderDashboard();

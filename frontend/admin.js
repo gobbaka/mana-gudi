@@ -297,13 +297,12 @@ async function loadAllData() {
       renderUpiConfigAdmin(upiCfg);
     }
   } catch (err) {
-    // Shared localStorage fallback
-    state.houses = JSON.parse(localStorage.getItem(SHARED_HOUSES_KEY) || "[]");
-    state.payments = JSON.parse(localStorage.getItem(SHARED_PAYMENTS_KEY) || "[]");
-    state.dialerStatus = JSON.parse(localStorage.getItem(SHARED_DIALER_KEY) || "null");
-    const cachedUpi = JSON.parse(localStorage.getItem(UPI_CONFIG_KEY) || "null");
-    if (cachedUpi) renderUpiConfigAdmin(cachedUpi);
-    showToast(`Offline fallback: ${err.message}`);
+    state.dashboard = { total_balance: 0, total_collected: 0, total_houses: 0, houses_pending: 0 };
+    state.houses = [];
+    state.payments = [];
+    state.events = [];
+    state.dialerStatus = null;
+    showToast(`Database unavailable: ${err.message}`);
   }
 
   renderDashboard();
@@ -981,17 +980,8 @@ function initHandlers() {
       fileInput.value = "";
       renderUpiConfigAdmin(saved);
       showToast(state.lang === "te" ? "గుడి UPI & QR సేవ్ అయ్యాయి!" : "Temple UPI & QR saved!");
-    } catch (_) {
-      // Offline fallback using DataURL if file selected
-      const prev = JSON.parse(localStorage.getItem(UPI_CONFIG_KEY) || "{}");
-      const fallbackCfg = {
-        upi_id: upiId,
-        payee_name: payeeName,
-        qr_url: $("r1QrPreviewImg").src || prev.qr_url || "",
-      };
-      localStorage.setItem(UPI_CONFIG_KEY, JSON.stringify(fallbackCfg));
-      renderUpiConfigAdmin(fallbackCfg);
-      showToast("Saved UPI & QR locally (offline mode)");
+    } catch (err) {
+      showToast(`Failed to save UPI & QR: ${err.message}`);
     }
   });
 

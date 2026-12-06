@@ -1,30 +1,47 @@
+import inspect
 import os
+import ssl
 from datetime import datetime, timezone
 from pathlib import Path
+
 import certifi
 from dotenv import load_dotenv
-from pymongo import MongoClient, ASCENDING, DESCENDING
+from pymongo import ASCENDING, DESCENDING, MongoClient
 
 # Load backend/.env without overwriting existing environment variables
 ENV_PATH = Path(__file__).resolve().parent / ".env"
 load_dotenv(dotenv_path=ENV_PATH, override=False)
 
-MONGODB_URI = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
-DB_NAME = os.getenv("DB_NAME", "mana_gudi")
+MONGODB_URI = os.getenv("MONGODB_URI", "mongodb://localhost:27017").strip().strip('"').strip("'")
+DB_NAME = os.getenv("DB_NAME", "mana_gudi").strip().strip('"').strip("'")
 
 _client: MongoClient | None = None
+
+
+def _build_ssl_context() -> ssl.SSLContext:
+    ctx = ssl.create_default_context(cafile=certifi.where())
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    try:
+        ctx.set_ciphers("DEFAULT:@SECLEVEL=0")
+    except ssl.SSLError:
+        pass
+    return ctx
 
 
 def get_client() -> MongoClient:
     global _client
     if _client is None:
-        _client = MongoClient(
-            MONGODB_URI,
-            tls=True,
-            tlsCAFile=certifi.where(),
-            tlsAllowInvalidCertificates=True,
-            serverSelectionTimeoutMS=20000,
-        )
+        kwargs = {
+            "tls": True,
+            "tlsCAFile": certifi.where(),
+            "tlsAllowInvalidCertificates": True,
+            "serverSelectionTimeoutMS": 20000,
+        }
+        sig = inspect.signature(MongoClient.__init__)
+        if "ssl_context" in sig.parameters:
+            kwargs["ssl_context"] = _build_ssl_context()
+        _client = MongoClient(MONGODB_URI, **kwargs)
     return _client
 
 

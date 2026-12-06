@@ -239,12 +239,8 @@ async function loadDevoteeDashboard() {
       state.upiConfig = upiCfg;
       localStorage.setItem(UPI_CONFIG_KEY, JSON.stringify(upiCfg));
     }
-  } catch (_) {
-    // Offline/localStorage fallback
-    const localPays = JSON.parse(localStorage.getItem(LOCAL_PAYMENTS_KEY) || "[]");
-    state.myPayments = localPays.filter((p) => p.house_number === state.devotee.house_number);
-    const cachedUpi = JSON.parse(localStorage.getItem(UPI_CONFIG_KEY) || "null");
-    if (cachedUpi) state.upiConfig = cachedUpi;
+  } catch (err) {
+    showToast(`Database unavailable: ${err.message}`);
   }
 
   renderDashboard();
@@ -473,28 +469,10 @@ function initHandlers() {
         body: JSON.stringify({ name, phone: normalizedPhone }),
       });
       state.devotee = res.house;
-    } catch (_) {
-      // Offline fallback synced with shared localStorage
-      const sharedHouses = JSON.parse(localStorage.getItem(SHARED_HOUSES_KEY) || "[]");
-      let found = sharedHouses.find((h) => h.phone === normalizedPhone);
-      if (!found) {
-        const nextNum = sharedHouses.length > 0 ? Math.max(...sharedHouses.map((h) => h.house_number)) + 1 : 1;
-        found = {
-          house_number: nextNum,
-          house_code: `H-${String(nextNum).padStart(3, "0")}`,
-          resident_name: name,
-          resident_name_te: name,
-          phone: normalizedPhone,
-          status: "pending",
-          last_paid_amount: 0,
-        };
-        sharedHouses.push(found);
-      } else {
-        found.resident_name = name;
-        found.resident_name_te = found.resident_name_te || name;
-      }
-      localStorage.setItem(SHARED_HOUSES_KEY, JSON.stringify(sharedHouses));
-      state.devotee = found;
+    } catch (err) {
+      errEl.textContent = `Database unavailable: ${err.message}`;
+      errEl.classList.remove("hidden");
+      return;
     }
 
     localStorage.setItem(DEVOTEE_STORAGE_KEY, JSON.stringify(state.devotee));
@@ -584,56 +562,8 @@ function initHandlers() {
       showSevaReceipt(payRes.payment || { amount, payment_mode: "upi", created_at: nowIso, notes: upiRef });
       showToast(state.lang === "te" ? "UPI చెల్లింపు విజయవంతమైంది!" : "UPI payment recorded & balance updated!");
       await loadDevoteeDashboard();
-    } catch (_) {
-      // Offline fallback synced with Role 1 & Role 2 via shared localStorage
-      const localPays = JSON.parse(localStorage.getItem(LOCAL_PAYMENTS_KEY) || "[]");
-      const entry = {
-        house_number: state.devotee.house_number,
-        house_code: state.devotee.house_code,
-        resident_name: state.devotee.resident_name,
-        resident_name_te: state.devotee.resident_name_te || state.devotee.resident_name,
-        amount,
-        payment_mode: "upi",
-        notes: upiRef ? `UPI Ref: ${upiRef}` : `Temple Contribution (₹${amount})`,
-        created_at: nowIso,
-      };
-      localPays.unshift(entry);
-      localStorage.setItem(LOCAL_PAYMENTS_KEY, JSON.stringify(localPays));
-
-      const sharedHouses = JSON.parse(localStorage.getItem(SHARED_HOUSES_KEY) || "[]");
-      const idx = sharedHouses.findIndex((h) => h.house_number === state.devotee.house_number);
-      if (idx >= 0) {
-        sharedHouses[idx] = {
-          ...sharedHouses[idx],
-          status: "paid",
-          last_paid_amount: amount,
-          last_payment_mode: "upi",
-          last_paid_at: nowIso,
-        };
-      } else {
-        sharedHouses.push({
-          ...state.devotee,
-          status: "paid",
-          last_paid_amount: amount,
-          last_payment_mode: "upi",
-          last_paid_at: nowIso,
-        });
-      }
-      localStorage.setItem(SHARED_HOUSES_KEY, JSON.stringify(sharedHouses));
-
-      state.devotee.status = "paid";
-      state.devotee.last_paid_amount = amount;
-      state.devotee.last_payment_mode = "upi";
-      state.devotee.last_paid_at = nowIso;
-      localStorage.setItem(DEVOTEE_STORAGE_KEY, JSON.stringify(state.devotee));
-      $("pubUpiRef").value = "";
-      state.launchedUpiApp = false;
-      if ($("upiReturnBanner")) $("upiReturnBanner").classList.add("hidden");
-      renderMyHouse();
-      state.myPayments = localPays.filter((p) => p.house_number === state.devotee.house_number);
-      renderMyPayments();
-      showSevaReceipt(entry);
-      showToast("Saved locally (offline mode)");
+    } catch (err) {
+      showToast(`Payment failed: ${err.message}`);
     }
   });
   syncUpiQrAndLink();

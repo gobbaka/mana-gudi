@@ -8,13 +8,14 @@ from pathlib import Path
 from typing import Literal, Optional
 
 from bson import ObjectId
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from pymongo.errors import PyMongoError
 
-from database import get_db, init_db
+from database import DB_NAME, get_client, get_db, init_db
 
 BASE_DIR = Path(__file__).resolve().parent
 FRONTEND_DIR = BASE_DIR.parent / "frontend"
@@ -57,6 +58,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Mana Gudi API", version="1.0.0", lifespan=lifespan)
+
+
+@app.exception_handler(PyMongoError)
+async def pymongo_exception_handler(request: Request, exc: PyMongoError):
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "Database connection unavailable", "error": str(exc)},
+    )
 
 app.add_middleware(
     CORSMiddleware,
@@ -241,9 +250,15 @@ async def update_upi_config(
 
 @app.get("/api/health")
 def health_check():
-    db = get_db()
-    db.command("ping")
-    return {"status": "ok", "database": db.name}
+    try:
+        client = get_client()
+        client.admin.command("ping")
+        return {"status": "ok", "db_connected": True, "database": DB_NAME}
+    except Exception as exc:
+        return JSONResponse(
+            status_code=503,
+            content={"status": "error", "db_connected": False, "error": str(exc)},
+        )
 
 
 @app.get("/api/dashboard")

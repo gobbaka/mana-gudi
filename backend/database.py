@@ -18,11 +18,12 @@ _client: MongoClient | None = None
 def get_client() -> MongoClient:
     global _client
     if _client is None:
-        client_kwargs = {"serverSelectionTimeoutMS": 10000}
-        if MONGODB_URI.startswith("mongodb+srv://") or "mongodb.net" in MONGODB_URI:
-            client_kwargs["tls"] = True
-            client_kwargs["tlsCAFile"] = certifi.where()
-        _client = MongoClient(MONGODB_URI, **client_kwargs)
+        _client = MongoClient(
+            MONGODB_URI,
+            tls=True,
+            tlsCAFile=certifi.where(),
+            serverSelectionTimeoutMS=10000,
+        )
     return _client
 
 

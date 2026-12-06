@@ -1,78 +1,165 @@
-import inspect
 import os
-import ssl
+import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-import certifi
 from dotenv import load_dotenv
-from pymongo import ASCENDING, DESCENDING, MongoClient
 
 # Load backend/.env without overwriting existing environment variables
 ENV_PATH = Path(__file__).resolve().parent / ".env"
 load_dotenv(dotenv_path=ENV_PATH, override=False)
 
-MONGODB_URI = os.getenv("MONGODB_URI", "mongodb://localhost:27017").strip().strip('"').strip("'")
-DB_NAME = os.getenv("DB_NAME", "mana_gudi").strip().strip('"').strip("'")
-
-_client: MongoClient | None = None
-
-
-def _build_ssl_context() -> ssl.SSLContext:
-    ctx = ssl.create_default_context(cafile=certifi.where())
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
-    try:
-        ctx.set_ciphers("DEFAULT:@SECLEVEL=0")
-    except ssl.SSLError:
-        pass
-    return ctx
-
-
-def get_client() -> MongoClient:
-    global _client
-    if _client is None:
-        base_kwargs = {
-            "tls": True,
-            "tlsCAFile": certifi.where(),
-            "tlsAllowInvalidCertificates": True,
-            "serverSelectionTimeoutMS": 20000,
-        }
-        try:
-            _client = MongoClient(MONGODB_URI, ssl_context=_build_ssl_context(), **base_kwargs)
-        except Exception:
-            _client = MongoClient(MONGODB_URI, **base_kwargs)
-    return _client
-
-
-def get_db():
-    return get_client()[DB_NAME]
+BASE_DIR = Path(__file__).resolve().parent
+DB_PATH = Path(os.getenv("SQLITE_DB_PATH", str(BASE_DIR / "mana_gudi.db")))
 
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def get_conn() -> sqlite3.Connection:
+    conn = sqlite3.connect(str(DB_PATH), check_same_thread=False, timeout=15.0)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA foreign_keys=ON;")
+    return conn
+
+
+def row_to_dict(row: sqlite3.Row | None) -> dict | None:
+    if row is None:
+        return None
+    d = dict(row)
+    if "id" in d and d["id"] is not None:
+        d["id"] = str(d["id"])
+    return d
+
+
 def init_db() -> None:
-    """Initialize MongoDB indexes and default empty settings without dummy seeding."""
-    db = get_db()
+    """Initialize SQLite schema cleanly with zero dummy/test seed data."""
+    conn = get_conn()
+    try:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS settings (
+                id TEXT PRIMARY KEY,
+                upi_id TEXT NOT NULL DEFAULT '',
+                payee_name TEXT NOT NULL DEFAULT '',
+                qr_url TEXT NOT NULL DEFAULT '',
+                caller_phone TEXT NOT NULL DEFAULT '',
+                test_receiver_phone TEXT NOT NULL DEFAULT '',
+                auto_dialer_active INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT
+            );
 
-    # Indexes
-    db.houses.create_index([("house_number", ASCENDING)], unique=True)
-    db.payments.create_index([("created_at", DESCENDING)])
-    db.payments.create_index([("house_number", ASCENDING)])
-    db.expenses.create_index([("month_key", DESCENDING), ("created_at", DESCENDING)])
-    db.events.create_index([("event_date", ASCENDING)])
-    db.reminders.create_index([("created_at", DESCENDING)])
-    db.auto_dialer_queue.create_index([("order", ASCENDING)])
-    db.auto_dialer_queue.create_index([("house_number", ASCENDING)])
+            CREATE TABLE IF NOT EXISTS houses (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                house_number INTEGER UNIQUE NOT NULL,
+                house_code TEXT NOT NULL,
+                resident_name TEXT NOT NULL,
+                resident_name_te TEXT,
+                phone TEXT,
+                status TEXT NOT NULL DEFAULT 'pending',
+                plan_type TEXT,
+                paid_until TEXT,
+                last_paid_amount INTEGER NOT NULL DEFAULT 0,
+                last_payment_mode TEXT,
+                last_paid_at TEXT,
+                created_at TEXT,
+                updated_at TEXT
+            );
 
-    if not db.settings.find_one({"_id": "temple_config"}):
-        db.settings.insert_one({
-            "_id": "temple_config",
-            "upi_id": "",
-            "payee_name": "",
-            "qr_url": "",
-            "auto_dialer_active": False,
-            "updated_at": _now_iso(),
-        })
+            CREATE TABLE IF NOT EXISTS payments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                house_number INTEGER NOT NULL,
+                house_code TEXT NOT NULL,
+                resident_name TEXT NOT NULL,
+                resident_name_te TEXT,
+                amount INTEGER NOT NULL,
+                payment_mode TEXT NOT NULL,
+                collected_by TEXT,
+                month_label TEXT,
+                notes TEXT,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS expenses (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                where_it_went TEXT NOT NULL,
+                where_it_went_te TEXT,
+                amount INTEGER NOT NULL,
+                why TEXT NOT NULL,
+                why_te TEXT,
+                source TEXT NOT NULL DEFAULT 'cash',
+                bill_url TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'logged',
+                submitted_by TEXT,
+                logged_by TEXT,
+                month_key TEXT,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                title_te TEXT,
+                event_type TEXT NOT NULL DEFAULT 'pooja',
+                event_date TEXT NOT NULL,
+                event_time TEXT NOT NULL,
+                location TEXT,
+                description TEXT,
+                description_te TEXT,
+                created_by TEXT,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS reminders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                house_number INTEGER NOT NULL,
+                house_code TEXT,
+                phone TEXT,
+                script_te TEXT,
+                mode TEXT,
+                audio_generated INTEGER DEFAULT 0,
+                auto_call INTEGER DEFAULT 0,
+                call_status TEXT,
+                call_sid TEXT,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS auto_dialer_queue (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_idx INTEGER NOT NULL,
+                house_number INTEGER NOT NULL UNIQUE,
+                house_id TEXT NOT NULL,
+                resident_name TEXT,
+                resident_name_te TEXT,
+                receiver_phone TEXT,
+                audio_url TEXT,
+                script_te TEXT,
+                status TEXT NOT NULL DEFAULT 'queued',
+                retry_count INTEGER NOT NULL DEFAULT 0,
+                started_at TEXT,
+                completed_at TEXT,
+                created_at TEXT,
+                updated_at TEXT
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_houses_num ON houses(house_number);
+            CREATE INDEX IF NOT EXISTS idx_payments_created ON payments(created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_payments_house ON payments(house_number);
+            CREATE INDEX IF NOT EXISTS idx_expenses_month ON expenses(month_key DESC, created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_events_date ON events(event_date ASC);
+            """
+        )
+        cur = conn.execute("SELECT id FROM settings WHERE id = 'temple_config'")
+        if cur.fetchone() is None:
+            conn.execute(
+                """
+                INSERT INTO settings (id, upi_id, payee_name, qr_url, caller_phone, test_receiver_phone, auto_dialer_active, updated_at)
+                VALUES ('temple_config', '', '', '', '', '', 0, ?)
+                """,
+                (_now_iso(),),
+            )
+        conn.commit()
+    finally:
+        conn.close()

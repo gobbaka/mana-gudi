@@ -22,7 +22,8 @@ def get_client() -> MongoClient:
             MONGODB_URI,
             tls=True,
             tlsCAFile=certifi.where(),
-            serverSelectionTimeoutMS=10000,
+            tlsAllowInvalidCertificates=True,
+            serverSelectionTimeoutMS=20000,
         )
     return _client
 

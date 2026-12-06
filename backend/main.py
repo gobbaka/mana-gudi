@@ -50,8 +50,9 @@ def _serialize(doc: dict) -> dict:
 async def lifespan(app: FastAPI):
     try:
         init_db()
+        print(f"[Mana Gudi] MongoDB connected and initialized successfully (db={get_db().name}).")
     except Exception as exc:
-        print(f"[Mana Gudi] Warning: MongoDB init failed on startup: {exc}")
+        print(f"[Mana Gudi] ERROR: MongoDB connection/init failed on startup: {exc}")
     yield
 
 

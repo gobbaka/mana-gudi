@@ -60,7 +60,7 @@ app = FastAPI(title="Mana Gudi API", version="1.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -193,16 +193,16 @@ def get_upi_config():
     init_db()
     cfg = db.settings.find_one({"_id": "temple_config"}) or {}
     return {
-        "upi_id": cfg.get("upi_id", "8179775841@ybl"),
-        "payee_name": cfg.get("payee_name", "GOBBAKA PRADEEP"),
+        "upi_id": cfg.get("upi_id", ""),
+        "payee_name": cfg.get("payee_name", ""),
         "qr_url": cfg.get("qr_url", ""),
     }
 
 
 @app.post("/api/upi-config")
 async def update_upi_config(
-    upi_id: str = Form("8179775841@ybl"),
-    payee_name: str = Form("GOBBAKA PRADEEP"),
+    upi_id: str = Form(""),
+    payee_name: str = Form(""),
     qr_file: Optional[UploadFile] = File(default=None),
 ):
     db = get_db()

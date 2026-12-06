@@ -105,25 +105,26 @@
                 📷 Temple UPI Scanner (స్కానర్ / UPI చెల్లింపు)
               </div>
               <div style="margin:6px 0 10px;font-size:0.92rem;color:var(--muted);">
-                <span data-i18n="upiIdLabel">Temple UPI ID:</span> <strong id="templeUpiIdText">8179775841@ybl</strong>
-                <button type="button" id="copyUpiIdBtn" class="btn btn-soft btn-sm" style="margin-left:6px;min-height:32px;padding:4px 10px;font-size:0.8rem;" data-i18n="copyUpiBtn">
+                <span data-i18n="upiIdLabel">Temple UPI ID:</span> <strong id="templeUpiIdText">—</strong>
+                <button type="button" id="copyUpiIdBtn" class="btn btn-soft btn-sm hidden" style="margin-left:6px;min-height:32px;padding:4px 10px;font-size:0.8rem;" data-i18n="copyUpiBtn">
                   📋 Copy UPI ID
                 </button>
-                <span id="templePayeeNameText" style="display:block;font-size:0.84rem;color:var(--primary-dark);font-weight:700;margin-top:4px;">GOBBAKA PRADEEP</span>
+                <span id="templePayeeNameText" style="display:block;font-size:0.84rem;color:var(--primary-dark);font-weight:700;margin-top:4px;"></span>
               </div>
 
-              <!-- QR Scanner Display (Role 1 uploaded QR or ./phonepe_qr.png with fallback) -->
+              <!-- QR Scanner Display (Role 1 uploaded QR with fallback) -->
               <div style="display:inline-flex;flex-direction:column;align-items:center;background:#fff;border:1.5px solid var(--border);border-radius:14px;padding:12px;margin-bottom:12px;max-width:240px;width:100%;">
                 <img
                   id="upiQrImg"
-                  src="./phonepe_qr.png"
-                  alt="Mana Gudi Temple UPI QR Code (8179775841@ybl)"
+                  src=""
+                  alt="Mana Gudi Temple UPI QR Code"
                   width="168"
                   height="168"
+                  class="hidden"
                   style="border-radius:8px;display:block;object-fit:contain;"
                   onerror="this.classList.add('hidden');document.getElementById('upiQrFallback').classList.remove('hidden');"
                 />
-                <div id="upiQrFallback" class="hidden" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0;">
+                <div id="upiQrFallback" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0;">
                   <svg width="132" height="132" viewBox="0 0 100 100" aria-label="UPI QR Fallback">
                     <rect width="100" height="100" fill="#fff"/>
                     <rect x="6" y="6" width="26" height="26" fill="none" stroke="#1c1917" stroke-width="5"/>
@@ -140,8 +141,8 @@
                     <rect x="44" y="70" width="10" height="10" fill="#1c1917"/>
                     <rect x="66" y="66" width="22" height="22" fill="none" stroke="#1c1917" stroke-width="4"/>
                   </svg>
-                  <div style="font-size:0.86rem;font-weight:800;color:var(--primary-dark);">8179775841@ybl</div>
-                  <div style="font-size:0.78rem;color:var(--muted);">GOBBAKA PRADEEP</div>
+                  <div id="upiQrFallbackId" style="font-size:0.86rem;font-weight:800;color:var(--primary-dark);">—</div>
+                  <div id="upiQrFallbackName" style="font-size:0.78rem;color:var(--muted);"></div>
                 </div>
                 <small style="margin-top:6px;color:var(--muted);font-weight:700;" data-i18n="scanAnyUpiLabel">
                   Scan with PhonePe, GPay, Paytm or any UPI app
@@ -169,8 +170,8 @@
               <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;max-width:420px;margin:0 auto;">
                 <a
                   id="phonepeUpiLink"
-                  href="upi://pay?pa=8179775841@ybl&pn=GOBBAKA%20PRADEEP&cu=INR"
-                  class="btn btn-accent"
+                  href="#"
+                  class="btn btn-accent hidden"
                   style="flex:1;min-width:190px;text-decoration:none;"
                   data-i18n="payPhonePeBtn"
                 >

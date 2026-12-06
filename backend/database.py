@@ -1,6 +1,7 @@
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+import certifi
 from dotenv import load_dotenv
 from pymongo import MongoClient, ASCENDING, DESCENDING
 
@@ -17,7 +18,11 @@ _client: MongoClient | None = None
 def get_client() -> MongoClient:
     global _client
     if _client is None:
-        _client = MongoClient(MONGODB_URI, serverSelectionTimeoutMS=5000)
+        client_kwargs = {"serverSelectionTimeoutMS": 10000}
+        if MONGODB_URI.startswith("mongodb+srv://") or "mongodb.net" in MONGODB_URI:
+            client_kwargs["tls"] = True
+            client_kwargs["tlsCAFile"] = certifi.where()
+        _client = MongoClient(MONGODB_URI, **client_kwargs)
     return _client
 
 

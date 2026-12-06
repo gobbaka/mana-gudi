@@ -1,11 +1,13 @@
 const API_BASE =
-  window.location.protocol === "file:" || window.location.port !== "8080"
+  window.location.protocol === "file:" ||
+  ((window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost") &&
+    window.location.port !== "8080")
     ? "http://127.0.0.1:8080"
     : "";
 
-// Configurable Temple UPI ID for Scanner & PhonePe / UPI Intent
-const TEMPLE_UPI_ID = "8179775841@ybl";
-const TEMPLE_UPI_NAME = "GOBBAKA PRADEEP";
+// Configurable Temple UPI ID for Scanner & PhonePe / UPI Intent (populated from Role 1 /api/upi-config)
+const TEMPLE_UPI_ID = "";
+const TEMPLE_UPI_NAME = "";
 
 const DEVOTEE_STORAGE_KEY = "mana_gudi_devotee";
 const SHARED_HOUSES_KEY = "mana_gudi_shared_houses";
@@ -13,7 +15,7 @@ const LOCAL_PAYMENTS_KEY = "mana_gudi_local_payments";
 const UPI_CONFIG_KEY = "mana_gudi_upi_config";
 const GALLERY_STORAGE_KEY = "mana_gudi_gallery";
 const CLIENT_SCHEMA_KEY = "mana_gudi_schema_v";
-const CLIENT_SCHEMA_VERSION = "prod-v1";
+const CLIENT_SCHEMA_VERSION = "prod-v2";
 
 if (localStorage.getItem(CLIENT_SCHEMA_KEY) !== CLIENT_SCHEMA_VERSION) {
   localStorage.removeItem(SHARED_HOUSES_KEY);
@@ -295,18 +297,26 @@ function syncUpiQrAndLink() {
     ? rawQr.startsWith("/uploads/")
       ? `${API_BASE}${rawQr}`
       : rawQr
-    : "./phonepe_qr.png";
+    : "";
 
-  if ($("templeUpiIdText")) $("templeUpiIdText").textContent = upiId;
+  if ($("templeUpiIdText")) $("templeUpiIdText").textContent = upiId || "Not configured yet";
+  if ($("copyUpiIdBtn")) $("copyUpiIdBtn").classList.toggle("hidden", !upiId);
   if ($("templePayeeNameText")) $("templePayeeNameText").textContent = payeeName;
+  if ($("upiQrFallbackId")) $("upiQrFallbackId").textContent = upiId || "Set UPI in Admin";
+  if ($("upiQrFallbackName")) $("upiQrFallbackName").textContent = payeeName;
   if ($("phonepeUpiLink")) {
-    $("phonepeUpiLink").href = buildUpiIntentUrl();
+    $("phonepeUpiLink").href = upiId ? buildUpiIntentUrl() : "#";
     $("phonepeUpiLink").classList.toggle("hidden", !upiId);
   }
-  if ($("upiQrImg")) {
-    $("upiQrImg").classList.remove("hidden");
-    if ($("upiQrFallback")) $("upiQrFallback").classList.add("hidden");
-    $("upiQrImg").src = qrSrc;
+  if ($("upiQrImg") && $("upiQrFallback")) {
+    if (qrSrc) {
+      $("upiQrImg").src = qrSrc;
+      $("upiQrImg").classList.remove("hidden");
+      $("upiQrFallback").classList.add("hidden");
+    } else {
+      $("upiQrImg").classList.add("hidden");
+      $("upiQrFallback").classList.remove("hidden");
+    }
   }
 }
 

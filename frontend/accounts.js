@@ -1,5 +1,7 @@
 const API_BASE =
-  window.location.protocol === "file:" || window.location.port !== "8080"
+  window.location.protocol === "file:" ||
+  ((window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost") &&
+    window.location.port !== "8080")
     ? "http://127.0.0.1:8080"
     : "";
 
@@ -9,7 +11,7 @@ const ACCOUNTS_UNLOCK_KEY = "mana_gudi_role2_unlocked";
 const SHARED_PAYMENTS_KEY = "mana_gudi_local_payments";
 const SHARED_EXPENSES_KEY = "mana_gudi_local_expenses";
 const CLIENT_SCHEMA_KEY = "mana_gudi_schema_v";
-const CLIENT_SCHEMA_VERSION = "prod-v1";
+const CLIENT_SCHEMA_VERSION = "prod-v2";
 
 if (localStorage.getItem(CLIENT_SCHEMA_KEY) !== CLIENT_SCHEMA_VERSION) {
   localStorage.removeItem("mana_gudi_shared_houses");

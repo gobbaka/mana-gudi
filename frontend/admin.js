@@ -1,5 +1,7 @@
 const API_BASE =
-  window.location.protocol === "file:" || window.location.port !== "8080"
+  window.location.protocol === "file:" ||
+  ((window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost") &&
+    window.location.port !== "8080")
     ? "http://127.0.0.1:8080"
     : "";
 
@@ -12,7 +14,7 @@ const UPI_CONFIG_KEY = "mana_gudi_upi_config";
 const SHARED_DIALER_KEY = "mana_gudi_shared_dialer";
 const GALLERY_STORAGE_KEY = "mana_gudi_gallery";
 const CLIENT_SCHEMA_KEY = "mana_gudi_schema_v";
-const CLIENT_SCHEMA_VERSION = "prod-v1";
+const CLIENT_SCHEMA_VERSION = "prod-v2";
 
 if (localStorage.getItem(CLIENT_SCHEMA_KEY) !== CLIENT_SCHEMA_VERSION) {
   localStorage.removeItem(SHARED_HOUSES_KEY);
@@ -317,8 +319,8 @@ async function loadAllData() {
 
 function renderUpiConfigAdmin(cfg) {
   if (!cfg) return;
-  if ($("r1UpiIdInput")) $("r1UpiIdInput").value = cfg.upi_id || "8179775841@ybl";
-  if ($("r1PayeeNameInput")) $("r1PayeeNameInput").value = cfg.payee_name || "GOBBAKA PRADEEP";
+  if ($("r1UpiIdInput")) $("r1UpiIdInput").value = cfg.upi_id || "";
+  if ($("r1PayeeNameInput")) $("r1PayeeNameInput").value = cfg.payee_name || "";
   const qrUrl = cfg.qr_url
     ? cfg.qr_url.startsWith("/uploads/")
       ? `${API_BASE}${cfg.qr_url}`
@@ -814,6 +816,11 @@ function initHandlers() {
 
   $("cashPaymentForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const houseNum = Number($("r1HouseSelect").value || 0);
+    if (!houseNum || houseNum < 1) {
+      showToast(state.lang === "te" ? "దయచేసి ఇల్లు ఎంచుకోండి" : "Please select a registered house first");
+      return;
+    }
     const amount = validateAmountMin50(amtInput, amtErr);
     if (amount === null) return;
     try {
@@ -821,7 +828,7 @@ function initHandlers() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          house_number: Number($("r1HouseSelect").value),
+          house_number: houseNum,
           amount,
           payment_mode: "cash",
           collected_by: "Temple Organizer",

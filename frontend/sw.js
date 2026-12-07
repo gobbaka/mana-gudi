@@ -1,4 +1,4 @@
-const CACHE_NAME = "mana-gudi-v7";
+const CACHE_NAME = "mana-gudi-v8";
 const API_ORIGIN = "http://127.0.0.1:8080";
 const ASSETS = [
   "./",

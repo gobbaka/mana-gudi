@@ -292,7 +292,7 @@ function renderFullLedger() {
   const incomeItems = state.payments.map((p) => ({
     type: "income",
     title: `${p.house_code || ""} — ${state.lang === "te" ? p.resident_name_te || p.resident_name : p.resident_name || "Devotee"}`,
-    subtitle: `${(p.payment_mode || "cash").toUpperCase()} • ${p.notes || ""}`,
+    subtitle: `${p.payment_mode === "upi" ? "ONLINE (UPI)" : (p.payment_mode || "cash").toUpperCase()} • ${p.notes || ""}`,
     amount: Number(p.amount || 0),
     created_at: p.created_at || "",
     bill_url: "",
@@ -488,5 +488,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (state.unlocked && (e.key === SHARED_PAYMENTS_KEY || e.key === SHARED_EXPENSES_KEY)) {
       loadAllData();
     }
+  });
+  window.addEventListener("focus", () => {
+    if (state.unlocked) loadAllData();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.unlocked) loadAllData();
   });
 });

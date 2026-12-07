@@ -214,12 +214,29 @@ function updateAuthView() {
 async function loadDevoteeDashboard() {
   if (!state.devotee) return;
   try {
-    const num = state.devotee.house_number;
+    let num = state.devotee.house_number;
     const codeOrNum = state.devotee.house_code || num;
     const savedName = state.devotee.resident_name || state.devotee.name;
-    const [dash, houseRes, payRes, evRes, expRes, upiCfg] = await Promise.all([
+
+    let houseRes;
+    try {
+      houseRes = await apiFetch(`/api/houses/${encodeURIComponent(codeOrNum)}`);
+    } catch (_) {
+      if (savedName && state.devotee.phone) {
+        const loginRes = await apiFetch("/api/auth/devotee-login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: savedName, phone: state.devotee.phone }),
+        });
+        houseRes = loginRes.house;
+      } else {
+        throw new Error("House record not found");
+      }
+    }
+
+    num = houseRes.house_number;
+    const [dash, payRes, evRes, expRes, upiCfg] = await Promise.all([
       apiFetch("/api/dashboard?role=role3"),
-      apiFetch(`/api/houses/${encodeURIComponent(codeOrNum)}`),
       apiFetch(`/api/payments?house_number=${num}&limit=20`),
       apiFetch("/api/events"),
       apiFetch("/api/expenses?status=logged"),

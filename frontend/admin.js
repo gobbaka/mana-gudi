@@ -489,12 +489,13 @@ function renderPayments() {
     : state.payments
         .map((p) => {
           const name = state.lang === "te" ? p.resident_name_te || p.resident_name : p.resident_name;
+          const modeLabel = p.payment_mode === "upi" ? "ONLINE (UPI)" : (p.payment_mode || "cash").toUpperCase();
           return `
             <div class="list-card">
               <div class="list-card-top">
                 <div>
                   <strong>${p.house_code} — ${name}</strong>
-                  <div style="font-size:0.86rem;color:var(--muted);">${(p.payment_mode || "cash").toUpperCase()} • ${p.notes || ""}</div>
+                  <div style="font-size:0.86rem;color:var(--muted);">${modeLabel} • ${p.notes || ""}</div>
                   <div style="font-size:0.82rem;color:var(--primary-dark);font-weight:700;margin-top:2px;">🕒 ${formatDateTime(p.created_at)}</div>
                 </div>
                 <span class="amount-tag">+${formatINR(p.amount)}</span>
@@ -1045,5 +1046,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (state.unlocked && (e.key === SHARED_HOUSES_KEY || e.key === SHARED_PAYMENTS_KEY)) {
       loadAllData();
     }
+  });
+  window.addEventListener("focus", () => {
+    if (state.unlocked) loadAllData();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.unlocked) loadAllData();
   });
 });

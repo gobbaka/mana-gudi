@@ -386,6 +386,27 @@
     </main>
   </div>
 
+  <!-- Batch SMS Modal (single-recipient sms: links + clipboard copy, avoids RCS group chats) -->
+  <div id="smsBatchModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="smsBatchModalTitle">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px;">
+        <div>
+          <h3 id="smsBatchModalTitle" style="margin:0;color:var(--primary);font-family:var(--font-serif);font-size:1.08rem;">📲 Batch SMS</h3>
+          <div id="smsBatchProgress" style="font-size:0.84rem;font-weight:700;color:var(--muted);margin-top:2px;"></div>
+        </div>
+        <button type="button" id="smsBatchCloseBtn" class="btn btn-outline btn-sm" style="min-height:36px;padding:6px 12px;">✕ Close</button>
+      </div>
+      <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+          <span id="smsBatchCopyStatus" style="font-size:0.82rem;font-weight:800;color:#15803d;"></span>
+          <button type="button" id="smsBatchCopyBtn" class="btn btn-soft btn-sm" style="min-height:32px;padding:4px 10px;font-size:0.78rem;">📋 Copy Message</button>
+        </div>
+        <div id="smsBatchMessagePreview" style="font-size:0.84rem;line-height:1.45;color:var(--text);white-space:pre-wrap;word-break:break-word;"></div>
+      </div>
+      <div id="smsBatchList" style="display:grid;gap:8px;max-height:46vh;overflow-y:auto;"></div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
   <script src="./admin.js"></script>
 </body>

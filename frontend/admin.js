@@ -397,6 +397,23 @@ function extractUniqueIndianPhones(items, phoneGetter) {
   return result;
 }
 
+function extractUniqueIndianRecipients(items) {
+  const seen = new Set();
+  const result = [];
+  for (const item of items || []) {
+    const formatted = formatPhoneForSms(item && item.phone);
+    if (formatted && !seen.has(formatted)) {
+      seen.add(formatted);
+      result.push({
+        phone: formatted,
+        house_code: item.house_code || (item.house_number ? `H-${String(item.house_number).padStart(3, "0")}` : ""),
+        resident_name: item.resident_name_te || item.resident_name || "",
+      });
+    }
+  }
+  return result;
+}
+
 function chunkArray(arr, size = 20) {
   const batches = [];
   for (let i = 0; i < arr.length; i += size) {
@@ -405,8 +422,171 @@ function chunkArray(arr, size = 20) {
   return batches;
 }
 
-function buildBatchSmsHref(phones, bodyText) {
-  return `sms:${phones.join(",")}?body=${encodeURIComponent(bodyText)}`;
+function buildSingleSmsHref(phone, bodyText) {
+  const formattedPhone = formatPhoneForSms(phone) || String(phone || "").trim();
+  return `sms:${formattedPhone}?body=${encodeURIComponent(bodyText)}`;
+}
+
+async function copyTextWithFallback(text) {
+  if (!text) return false;
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (_) {
+      // Fallback for older browsers / Android WebView
+    }
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-9999px";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return Boolean(ok);
+  } catch (_) {
+    return false;
+  }
+}
+
+const smsBatchState = {
+  title: "",
+  recipients: [],
+  bodyText: "",
+  openedPhones: new Set(),
+  listenersBound: false,
+};
+
+function closeSmsBatchModal() {
+  const modal = $("smsBatchModal");
+  if (modal) modal.classList.remove("open");
+}
+
+function ensureSmsBatchModalListeners() {
+  if (smsBatchState.listenersBound) return;
+  const modal = $("smsBatchModal");
+  const closeBtn = $("smsBatchCloseBtn");
+  const copyBtn = $("smsBatchCopyBtn");
+  const listEl = $("smsBatchList");
+  if (!modal || !closeBtn || !copyBtn || !listEl) return;
+
+  closeBtn.addEventListener("click", closeSmsBatchModal);
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeSmsBatchModal();
+  });
+  copyBtn.addEventListener("click", async () => {
+    const copied = await copyTextWithFallback(smsBatchState.bodyText);
+    const statusEl = $("smsBatchCopyStatus");
+    if (statusEl) {
+      statusEl.textContent = copied
+        ? state.lang === "te"
+          ? "✓ సందేశం క్లిప్‌బోర్డ్‌కు కాపీ చేయబడింది"
+          : "✓ Message copied to clipboard"
+        : state.lang === "te"
+        ? "సందేశాన్ని మాన్యువల్‌గా కాపీ చేయండి"
+        : "Tap and hold preview text to copy";
+      statusEl.style.color = copied ? "#15803d" : "#b45309";
+    }
+  });
+  listEl.addEventListener("click", (e) => {
+    const link = e.target.closest(".sms-batch-open-link");
+    if (!link) return;
+    const phone = link.getAttribute("data-batch-phone");
+    if (phone) {
+      smsBatchState.openedPhones.add(phone);
+      renderSmsBatchModal();
+    }
+  });
+  smsBatchState.listenersBound = true;
+}
+
+function renderSmsBatchModal() {
+  const titleEl = $("smsBatchModalTitle");
+  const progressEl = $("smsBatchProgress");
+  const previewEl = $("smsBatchMessagePreview");
+  const listEl = $("smsBatchList");
+  const closeBtn = $("smsBatchCloseBtn");
+  const copyBtn = $("smsBatchCopyBtn");
+  if (!titleEl || !progressEl || !previewEl || !listEl) return;
+
+  const total = smsBatchState.recipients.length;
+  const opened = smsBatchState.openedPhones.size;
+  titleEl.textContent = smsBatchState.title;
+  progressEl.textContent =
+    state.lang === "te"
+      ? `${opened} / ${total} నంబర్లు తెరవబడ్డాయి`
+      : `${opened} / ${total} opened`;
+  previewEl.textContent = smsBatchState.bodyText;
+  if (closeBtn) closeBtn.textContent = state.lang === "te" ? "✕ మూసివేయి" : "✕ Close";
+  if (copyBtn) copyBtn.textContent = state.lang === "te" ? "📋 మళ్లీ కాపీ చేయి" : "📋 Copy Message";
+
+  const openLabel = state.lang === "te" ? "SMS తెరువు" : "Open SMS";
+  const reopenLabel = state.lang === "te" ? "మళ్లీ తెరువు" : "Reopen";
+  const openedBadge = state.lang === "te" ? "తెరవబడింది" : "Opened";
+  const readyBadge = state.lang === "te" ? "సిద్ధం" : "Ready";
+
+  listEl.innerHTML = smsBatchState.recipients
+    .map((r, idx) => {
+      const isOpened = smsBatchState.openedPhones.has(r.phone);
+      const href = buildSingleSmsHref(r.phone, smsBatchState.bodyText);
+      const labelMeta = [r.house_code, r.resident_name].filter(Boolean).join(" • ");
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:${
+          isOpened ? "#f0fdf4" : "var(--surface)"
+        };">
+          <div style="min-width:0;">
+            <div style="font-weight:800;font-size:0.92rem;color:var(--text);">${idx + 1}. ${r.phone}</div>
+            ${
+              labelMeta
+                ? `<div style="font-size:0.78rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${labelMeta}</div>`
+                : ""
+            }
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+            <span class="badge ${isOpened ? "badge-paid" : "badge-pending"}">${
+        isOpened ? openedBadge : readyBadge
+      }</span>
+            <a href="${href}" data-batch-phone="${r.phone}" class="btn ${
+        isOpened ? "btn-outline" : "btn-primary"
+      } btn-sm sms-batch-open-link" style="text-decoration:none;min-height:38px;padding:6px 12px;">💬 ${
+        isOpened ? reopenLabel : openLabel
+      }</a>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+async function openSmsBatchModal(title, recipients, bodyText) {
+  ensureSmsBatchModalListeners();
+  smsBatchState.title = title;
+  smsBatchState.recipients = recipients || [];
+  smsBatchState.bodyText = bodyText || "";
+  smsBatchState.openedPhones = new Set();
+
+  renderSmsBatchModal();
+  const modal = $("smsBatchModal");
+  if (modal) modal.classList.add("open");
+
+  const copied = await copyTextWithFallback(smsBatchState.bodyText);
+  const statusEl = $("smsBatchCopyStatus");
+  if (statusEl) {
+    statusEl.textContent = copied
+      ? state.lang === "te"
+        ? "✓ సందేశం క్లిప్‌బోర్డ్‌కు కాపీ చేయబడింది"
+        : "✓ Message copied to clipboard"
+      : state.lang === "te"
+      ? "సందేశాన్ని కాపీ చేయడానికి Copy బటన్ నొక్కండి"
+      : "Tap Copy Message if your SMS app doesn't pre-fill";
+    statusEl.style.color = copied ? "#15803d" : "#b45309";
+  }
 }
 
 function buildContributionSmsHref(phone, houseCode, residentName) {
@@ -512,9 +692,10 @@ function renderSendAllPendingControls() {
 
   const bodyText = buildGeneralReminderBody();
   const pendingHouses = state.houses.filter((h) => h.status !== "paid" && h.status !== "advance");
-  const pendingPhones = extractUniqueIndianPhones(pendingHouses, (h) => h.phone);
+  const pendingRecipients = extractUniqueIndianRecipients(pendingHouses);
 
-  if (!pendingPhones.length) {
+  if (!pendingRecipients.length) {
+    state.pendingSmsBatches = [];
     container.innerHTML = `<div style="font-size:0.86rem;color:var(--muted);font-weight:700;">${
       state.lang === "te"
         ? "పెండింగ్ ఇళ్ల ఫోన్ నంబర్లు ఏవీ లేవు."
@@ -523,15 +704,18 @@ function renderSendAllPendingControls() {
     return;
   }
 
-  const batches = chunkArray(pendingPhones, 20);
+  const batches = chunkArray(pendingRecipients, 20);
+  state.pendingSmsBatches = batches;
+  state.pendingSmsBody = bodyText;
+
   const sendAllLabel =
     state.lang === "te"
-      ? `అందరికీ SMS పంపు (${pendingPhones.length})`
-      : `Send All Pending SMS (${pendingPhones.length})`;
+      ? `అందరికీ SMS పంపు (${pendingRecipients.length})`
+      : `Send All Pending SMS (${pendingRecipients.length})`;
 
-  const batchLinksHtml =
+  const batchButtonsHtml =
     batches.length === 1
-      ? `<a href="${buildBatchSmsHref(batches[0], bodyText)}" class="btn btn-accent btn-sm" style="text-decoration:none;flex:1;min-width:200px;">💬 ${sendAllLabel}</a>`
+      ? `<button type="button" data-batch-idx="0" class="btn btn-accent btn-sm open-pending-batch-btn" style="flex:1;min-width:200px;">💬 ${sendAllLabel}</button>`
       : batches
           .map((batch, idx) => {
             const start = idx * 20 + 1;
@@ -540,15 +724,27 @@ function renderSendAllPendingControls() {
               state.lang === "te"
                 ? `బ్యాచ్ ${idx + 1} (${start}–${end})`
                 : `Send Batch ${idx + 1} (${start}–${end})`;
-            return `<a href="${buildBatchSmsHref(batch, bodyText)}" class="btn btn-accent btn-sm" style="text-decoration:none;">💬 ${label}</a>`;
+            return `<button type="button" data-batch-idx="${idx}" class="btn btn-accent btn-sm open-pending-batch-btn">💬 ${label}</button>`;
           })
           .join("");
 
   container.innerHTML = `
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-      ${batchLinksHtml}
+      ${batchButtonsHtml}
     </div>
   `;
+
+  container.querySelectorAll(".open-pending-batch-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.getAttribute("data-batch-idx")) || 0;
+      const batch = (state.pendingSmsBatches && state.pendingSmsBatches[idx]) || [];
+      const modalTitle =
+        state.lang === "te"
+          ? `💬 పెండింగ్ విరాళ SMS బ్యాచ్ (${batch.length})`
+          : `💬 Pending Reminder SMS (${batch.length})`;
+      openSmsBatchModal(modalTitle, batch, state.pendingSmsBody);
+    });
+  });
 }
 
 function renderAutoDialerQueue() {
@@ -603,11 +799,14 @@ function renderNewEventSmsBanner() {
   }
 
   const devoteesWithPhone = state.houses.filter((h) => Boolean(formatPhoneForSms(h.phone)));
-  const combinedRecipients = extractUniqueIndianPhones(devoteesWithPhone, (h) => h.phone);
+  const combinedRecipients = extractUniqueIndianRecipients(devoteesWithPhone);
 
   const title = state.lang === "te" ? ev.title_te || ev.title : ev.title;
   const evBody = buildEventSmsBody(ev);
   const batches = chunkArray(combinedRecipients, 20);
+  state.eventSmsBatches = batches;
+  state.eventSmsBody = evBody;
+
   const heading =
     state.lang === "te"
       ? "🎉 కొత్త కార్యక్రమం ప్రకటించబడింది — నేరుగా SMS పంపండి"
@@ -622,7 +821,7 @@ function renderNewEventSmsBanner() {
         state.lang === "te" ? "నమోదైన భక్తుల ఫోన్ నంబర్లు ఇంకా లేవు." : "No registered devotee phone numbers yet."
       }</span>`
     : batches.length === 1
-    ? `<a href="${buildBatchSmsHref(batches[0], evBody)}" class="btn btn-primary btn-sm" style="text-decoration:none;">📲 ${sendAllEvLabel}</a>`
+    ? `<button type="button" data-batch-idx="0" class="btn btn-primary btn-sm open-event-batch-btn">📲 ${sendAllEvLabel}</button>`
     : batches
         .map((batch, bIdx) => {
           const start = bIdx * 20 + 1;
@@ -631,7 +830,7 @@ function renderNewEventSmsBanner() {
             state.lang === "te"
               ? `ఈవెంట్ SMS బ్యాచ్ ${bIdx + 1} (${start}–${end})`
               : `Event Batch ${bIdx + 1} (${start}–${end})`;
-          return `<a href="${buildBatchSmsHref(batch, evBody)}" class="btn btn-primary btn-sm" style="text-decoration:none;">📲 ${bLabel}</a>`;
+          return `<button type="button" data-batch-idx="${bIdx}" class="btn btn-primary btn-sm open-event-batch-btn">📲 ${bLabel}</button>`;
         })
         .join("");
 
@@ -646,6 +845,18 @@ function renderNewEventSmsBanner() {
       ${batchButtons}
     </div>
   `;
+
+  banner.querySelectorAll(".open-event-batch-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.getAttribute("data-batch-idx")) || 0;
+      const batch = (state.eventSmsBatches && state.eventSmsBatches[idx]) || [];
+      const modalTitle =
+        state.lang === "te"
+          ? `📲 ఈవెంట్ SMS బ్యాచ్ (${batch.length})`
+          : `📲 Event SMS Batch (${batch.length})`;
+      openSmsBatchModal(modalTitle, batch, state.eventSmsBody);
+    });
+  });
 }
 
 function renderDevoteesDirectory() {

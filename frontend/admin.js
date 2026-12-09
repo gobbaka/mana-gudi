@@ -662,6 +662,7 @@ function renderHouses() {
 
 function renderPayments() {
   const el = $("r1PaymentsList");
+  const delLabel = state.lang === "te" ? "తొలగించు" : "Delete";
   el.innerHTML = !state.payments.length
     ? `<p style="color:var(--muted);margin:0;">${
         state.lang === "te" ? "ఇంకా విరాళాలు నమోదు కాలేదు." : "No contributions recorded yet."
@@ -678,7 +679,10 @@ function renderPayments() {
                   <div style="font-size:0.86rem;color:var(--muted);">${modeLabel} • ${p.notes || ""}</div>
                   <div style="font-size:0.82rem;color:var(--primary-dark);font-weight:700;margin-top:2px;">🕒 ${formatDateTime(p.created_at)}</div>
                 </div>
-                <span class="amount-tag">+${formatINR(p.amount)}</span>
+                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;">
+                  <span class="amount-tag">+${formatINR(p.amount)}</span>
+                  <button type="button" class="btn btn-outline btn-sm delete-payment-btn" data-payment-id="${p.id}" style="min-height:32px;padding:4px 10px;font-size:0.78rem;border-color:#fca5a5;color:#b91c1c;">🗑 ${delLabel}</button>
+                </div>
               </div>
             </div>
           `;
@@ -954,13 +958,17 @@ function renderEventsSmsList() {
   }
 
   // Render old/existing events cleanly with NO sms: links or SMS action buttons
+  const delLabel = state.lang === "te" ? "తొలగించు" : "Delete";
   el.innerHTML = state.events
     .map((ev) => {
       const title = state.lang === "te" ? ev.title_te || ev.title : ev.title;
       const desc = state.lang === "te" ? ev.description_te || ev.description : ev.description;
       return `
         <div class="list-card">
-          <span class="badge badge-advance" style="margin-bottom:4px;">${(ev.event_type || "pooja").toUpperCase()}</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+            <span class="badge badge-advance">${(ev.event_type || "pooja").toUpperCase()}</span>
+            <button type="button" class="btn btn-outline btn-sm delete-event-btn" data-event-id="${ev.id}" style="min-height:32px;padding:4px 10px;font-size:0.78rem;border-color:#fca5a5;color:#b91c1c;">🗑 ${delLabel}</button>
+          </div>
           <div style="font-weight:800;">${title}</div>
           <div style="font-size:0.86rem;color:var(--primary-dark);font-weight:700;">
             📅 ${ev.event_date} • ⏰ ${ev.event_time} • 📍 ${ev.location}
@@ -1005,6 +1013,51 @@ function initHandlers() {
     state.unlocked = false;
     sessionStorage.removeItem(ORGANIZER_UNLOCK_KEY);
     updateGateUI();
+  });
+
+  $("r1PaymentsList").addEventListener("click", async (e) => {
+    const btn = e.target.closest(".delete-payment-btn");
+    if (!btn || !state.unlocked) return;
+    const paymentId = btn.getAttribute("data-payment-id");
+    if (!paymentId) return;
+    const msg =
+      state.lang === "te"
+        ? "ఈ విరాళం రికార్డును తొలగించాలా? దీనివల్ల మొత్తం నిల్వ కూడా అప్‌డేట్ అవుతుంది."
+        : "Delete this contribution record? Totals and house status will be recalculated.";
+    if (!window.confirm(msg)) return;
+    try {
+      btn.disabled = true;
+      await apiFetch(`/api/payments/${encodeURIComponent(paymentId)}`, { method: "DELETE" });
+      showToast(state.lang === "te" ? "విరాళం తొలగించబడింది!" : "Contribution deleted!");
+      await loadAllData();
+    } catch (err) {
+      btn.disabled = false;
+      showToast(err.message);
+    }
+  });
+
+  $("r1EventsSmsList").addEventListener("click", async (e) => {
+    const btn = e.target.closest(".delete-event-btn");
+    if (!btn || !state.unlocked) return;
+    const eventId = btn.getAttribute("data-event-id");
+    if (!eventId) return;
+    const msg =
+      state.lang === "te"
+        ? "ఈ కార్యక్రమాన్ని తొలగించాలా?"
+        : "Delete this scheduled event?";
+    if (!window.confirm(msg)) return;
+    try {
+      btn.disabled = true;
+      await apiFetch(`/api/events/${encodeURIComponent(eventId)}`, { method: "DELETE" });
+      if (state.newlyPublishedEvent && String(state.newlyPublishedEvent.id) === String(eventId)) {
+        state.newlyPublishedEvent = null;
+      }
+      showToast(state.lang === "te" ? "కార్యక్రమం తొలగించబడింది!" : "Event deleted!");
+      await loadAllData();
+    } catch (err) {
+      btn.disabled = false;
+      showToast(err.message);
+    }
   });
 
   const chips = $("r1AmountQuickChips");

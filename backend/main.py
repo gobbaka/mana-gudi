@@ -499,6 +499,67 @@ def create_payment(payload: PaymentCreate):
         conn.close()
 
 
+@app.delete("/api/payments/{payment_id}")
+def delete_payment(payment_id: str):
+    init_db()
+    if not payment_id.isdigit():
+        raise HTTPException(status_code=400, detail="Invalid payment ID")
+    conn = get_conn()
+    try:
+        pay_row = conn.execute("SELECT * FROM payments WHERE id = ?", (int(payment_id),)).fetchone()
+        if not pay_row:
+            raise HTTPException(status_code=404, detail="Payment not found")
+        house_number = pay_row["house_number"]
+
+        conn.execute("DELETE FROM payments WHERE id = ?", (int(payment_id),))
+
+        latest_remaining = conn.execute(
+            "SELECT * FROM payments WHERE house_number = ? ORDER BY created_at DESC LIMIT 1",
+            (house_number,),
+        ).fetchone()
+        now = _now_iso()
+        if latest_remaining:
+            conn.execute(
+                """
+                UPDATE houses SET
+                    status = 'paid',
+                    paid_until = ?,
+                    last_paid_amount = ?,
+                    last_payment_mode = ?,
+                    last_paid_at = ?,
+                    updated_at = ?
+                WHERE house_number = ?
+                """,
+                (
+                    latest_remaining["month_label"] or "",
+                    latest_remaining["amount"],
+                    latest_remaining["payment_mode"],
+                    latest_remaining["created_at"],
+                    now,
+                    house_number,
+                ),
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE houses SET
+                    status = 'pending',
+                    paid_until = '',
+                    last_paid_amount = 0,
+                    last_payment_mode = '',
+                    last_paid_at = NULL,
+                    updated_at = ?
+                WHERE house_number = ?
+                """,
+                (now, house_number),
+            )
+
+        conn.commit()
+        return {"message": "Payment deleted"}
+    finally:
+        conn.close()
+
+
 # ---------- Expenses & Bill Upload Routes ----------
 
 @app.get("/api/expenses")

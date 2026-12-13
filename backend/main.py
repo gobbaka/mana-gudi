@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from database import DB_PATH, get_conn, init_db, row_to_dict
+from push_utils import get_or_create_vapid_keys, send_web_push
 
 BASE_DIR = Path(__file__).resolve().parent
 FRONTEND_DIR = BASE_DIR.parent / "frontend"
@@ -570,7 +571,10 @@ def delete_payment(payment_id: str):
 def list_expenses(
     month: Optional[str] = Query(default=None),
     status: Optional[str] = Query(default=None),
+    role: Optional[str] = Query(default=None),
 ):
+    if role == "role3":
+        return {"expenses": [], "summary": {"cash_total": 0, "bank_total": 0, "grand_total": 0, "logged_count": 0, "pending_review_count": 0}}
     init_db()
     conn = get_conn()
     try:
@@ -709,6 +713,39 @@ def list_events():
         conn.close()
 
 
+def _dispatch_push_to_subscriptions(
+    conn: sqlite3.Connection,
+    subs: list[sqlite3.Row],
+    title: str,
+    body: str,
+    url: str = "/",
+    tag: str = "mana-gudi",
+) -> dict:
+    if not subs:
+        return {"sent": 0, "failed": 0, "total_subscribers": 0}
+    pub_key, priv_pem = get_or_create_vapid_keys(conn)
+    sent = 0
+    failed = 0
+    payload = {"title": title, "body": body, "url": url, "tag": tag}
+    for sub in subs:
+        ok, status_code = send_web_push(
+            endpoint=sub["endpoint"],
+            p256dh_b64=sub["p256dh"],
+            auth_b64=sub["auth"],
+            payload=payload,
+            vapid_public_b64=pub_key,
+            vapid_private_pem=priv_pem,
+        )
+        if ok:
+            sent += 1
+        else:
+            failed += 1
+            if status_code in (404, 410):
+                conn.execute("DELETE FROM push_subscriptions WHERE endpoint = ?", (sub["endpoint"],))
+    conn.commit()
+    return {"sent": sent, "failed": failed, "total_subscribers": len(subs)}
+
+
 @app.post("/api/events")
 def create_event(payload: EventCreate):
     init_db()
@@ -717,6 +754,7 @@ def create_event(payload: EventCreate):
     title_te = payload.title_te.strip() or title_clean
     desc_clean = payload.description.strip()
     desc_te = payload.description_te.strip() or desc_clean
+    loc_clean = payload.location.strip()
 
     conn = get_conn()
     try:
@@ -733,16 +771,31 @@ def create_event(payload: EventCreate):
                 payload.event_type,
                 payload.event_date,
                 payload.event_time,
-                payload.location.strip(),
+                loc_clean,
                 desc_clean,
                 desc_te,
                 payload.created_by,
                 now,
             ),
         )
+        notif_title = "మన గుడి ఉత్సవం"
+        notif_body = f"{title_te} • {payload.event_date} {payload.event_time} ({loc_clean}). అందరూ ఆహ్వానితులే!"
+        conn.execute(
+            """
+            INSERT INTO notifications (target_scope, target_house_number, notif_type, title, body, url, created_at)
+            VALUES ('all', NULL, 'event', ?, ?, '/', ?)
+            """,
+            (notif_title, notif_body, now),
+        )
         conn.commit()
+
+        subs = conn.execute("SELECT * FROM push_subscriptions").fetchall()
+        push_stats = _dispatch_push_to_subscriptions(
+            conn, subs, title=notif_title, body=notif_body, url="/", tag=f"event-{cur.lastrowid}"
+        )
+
         row = conn.execute("SELECT * FROM events WHERE id = ?", (cur.lastrowid,)).fetchone()
-        return {"message": "Event posted", "event": row_to_dict(row)}
+        return {"message": "Event posted", "event": row_to_dict(row), "push_stats": push_stats}
     finally:
         conn.close()
 
@@ -759,6 +812,181 @@ def delete_event(event_id: str):
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Event not found")
         return {"message": "Event deleted"}
+    finally:
+        conn.close()
+
+
+# ---------- Web Push & System Notification Routes ----------
+
+class PushSubscriptionKeys(BaseModel):
+    p256dh: str
+    auth: str
+
+
+class PushSubscriptionPayload(BaseModel):
+    endpoint: str
+    keys: PushSubscriptionKeys
+
+
+class PushSubscribeRequest(BaseModel):
+    house_number: Optional[int] = None
+    phone: str = ""
+    subscription: PushSubscriptionPayload
+    user_agent: str = ""
+
+
+class PushUnsubscribeRequest(BaseModel):
+    endpoint: str
+
+
+@app.get("/api/push/vapid-public-key")
+def get_vapid_public_key():
+    init_db()
+    conn = get_conn()
+    try:
+        pub_key, _ = get_or_create_vapid_keys(conn)
+        return {"publicKey": pub_key}
+    finally:
+        conn.close()
+
+
+@app.post("/api/push/subscribe")
+def subscribe_push(payload: PushSubscribeRequest):
+    init_db()
+    now = _now_iso()
+    digits = re.sub(r"\D", "", payload.phone or "")
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    phone_clean = f"+91{digits}" if len(digits) == 10 else (payload.phone or "").strip()
+
+    conn = get_conn()
+    try:
+        conn.execute(
+            """
+            INSERT INTO push_subscriptions (house_number, phone, endpoint, p256dh, auth, user_agent, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(endpoint) DO UPDATE SET
+                house_number = COALESCE(excluded.house_number, push_subscriptions.house_number),
+                phone = CASE WHEN excluded.phone != '' THEN excluded.phone ELSE push_subscriptions.phone END,
+                p256dh = excluded.p256dh,
+                auth = excluded.auth,
+                user_agent = excluded.user_agent,
+                updated_at = excluded.updated_at
+            """,
+            (
+                payload.house_number,
+                phone_clean,
+                payload.subscription.endpoint,
+                payload.subscription.keys.p256dh,
+                payload.subscription.keys.auth,
+                payload.user_agent[:200],
+                now,
+                now,
+            ),
+        )
+        conn.commit()
+        return {"message": "Subscribed to temple notifications"}
+    finally:
+        conn.close()
+
+
+@app.post("/api/push/unsubscribe")
+def unsubscribe_push(payload: PushUnsubscribeRequest):
+    init_db()
+    conn = get_conn()
+    try:
+        conn.execute("DELETE FROM push_subscriptions WHERE endpoint = ?", (payload.endpoint,))
+        conn.commit()
+        return {"message": "Unsubscribed"}
+    finally:
+        conn.close()
+
+
+@app.get("/api/push/pending-for-house/{house_number}")
+def get_pending_notifications_for_house(house_number: int, since_id: int = Query(default=0)):
+    init_db()
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            """
+            SELECT * FROM notifications
+            WHERE id > ?
+              AND (target_scope = 'all' OR (target_scope = 'house' AND target_house_number = ?))
+            ORDER BY id ASC
+            LIMIT 10
+            """,
+            (since_id, house_number),
+        ).fetchall()
+        return {"notifications": [row_to_dict(r) for r in rows]}
+    finally:
+        conn.close()
+
+
+@app.post("/api/notifications/send-pending-reminders")
+def send_pending_amount_reminders():
+    init_db()
+    now = _now_iso()
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM houses WHERE status NOT IN ('paid', 'advance') ORDER BY house_number ASC"
+        ).fetchall()
+        pending_houses = [row_to_dict(r) for r in rows]
+
+        targeted_house_codes: list[str] = []
+        total_sent = 0
+        total_failed = 0
+        total_subs = 0
+
+        for h in pending_houses:
+            pending_amount = max(50, 50 - int(h.get("last_paid_amount") or 0))
+            if pending_amount <= 0:
+                continue
+            targeted_house_codes.append(h["house_code"])
+            notif_title = "మన గుడి చందా రిమైండర్"
+            notif_body = f"మీ ఇంటి ({h['house_code']}) చందా ₹{pending_amount} పెండింగ్‌లో ఉంది. దయచేసి UPI లేదా నగదు ద్వారా చెల్లించండి."
+
+            conn.execute(
+                """
+                INSERT INTO notifications (target_scope, target_house_number, notif_type, title, body, url, created_at)
+                VALUES ('house', ?, 'pending_reminder', ?, ?, '/', ?)
+                """,
+                (h["house_number"], notif_title, notif_body, now),
+            )
+
+            phone_val = (h.get("phone") or "").strip()
+            if phone_val:
+                subs = conn.execute(
+                    "SELECT * FROM push_subscriptions WHERE house_number = ? OR phone = ?",
+                    (h["house_number"], phone_val),
+                ).fetchall()
+            else:
+                subs = conn.execute(
+                    "SELECT * FROM push_subscriptions WHERE house_number = ?",
+                    (h["house_number"],),
+                ).fetchall()
+
+            stats = _dispatch_push_to_subscriptions(
+                conn,
+                subs,
+                title=notif_title,
+                body=notif_body,
+                url="/",
+                tag=f"pending-{h['house_number']}",
+            )
+            total_sent += stats["sent"]
+            total_failed += stats["failed"]
+            total_subs += stats["total_subscribers"]
+
+        conn.commit()
+        return {
+            "message": "Pending reminders dispatched",
+            "pending_houses_count": len(targeted_house_codes),
+            "targeted_house_codes": targeted_house_codes,
+            "sent": total_sent,
+            "failed": total_failed,
+            "total_subscribers": total_subs,
+        }
     finally:
         conn.close()
 

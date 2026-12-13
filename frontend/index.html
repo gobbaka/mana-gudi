@@ -80,6 +80,16 @@
             </div>
           </div>
 
+          <!-- Notification Permission Banner (shown only if not yet granted) -->
+          <div id="enableNotifBanner" class="card hidden" style="padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#fffbeb;border-color:#f59e0b;">
+            <div style="font-size:0.86rem;font-weight:700;color:#92400e;" data-i18n="enableNotifPrompt">
+              🔔 Turn on temple alerts for Utsavam events &amp; contribution reminders.
+            </div>
+            <button type="button" id="enableNotifBtn" class="btn btn-primary btn-sm" data-i18n="enableNotifBtn">
+              Enable Alerts
+            </button>
+          </div>
+
           <nav class="admin-tabs-bar three-col-tabs" aria-label="Devotee Sections">
             <button type="button" class="admin-tab-btn active" data-tab="contribute">
               <span>🙏</span>
@@ -238,10 +248,10 @@
             <div id="eventsList" class="item-list"></div>
           </div>
 
-          <!-- Transparent Temple Balance & Expenses (Read-Only) -->
+          <!-- Temple Funds Summary (Read-Only, No Itemized Expenses) -->
           <div class="card">
-            <h2 class="card-title" data-i18n="expensesTitle">🧾 Transparent Temple Expenses</h2>
-            <div class="balance-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:12px;">
+            <h2 class="card-title" data-i18n="fundsSummaryTitle">🏛️ Temple Funds Summary</h2>
+            <div class="balance-grid" style="grid-template-columns:repeat(2,1fr);">
               <div class="stat-pill">
                 <small data-i18n="cashInHandLabel">Cash in Hand</small>
                 <strong id="cashInHand">₹0</strong>
@@ -251,7 +261,6 @@
                 <strong id="bankBalance">₹0</strong>
               </div>
             </div>
-            <div id="expensesList" class="item-list"></div>
           </div>
         </section>
 

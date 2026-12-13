@@ -144,11 +144,43 @@ def init_db() -> None:
                 updated_at TEXT
             );
 
+            CREATE TABLE IF NOT EXISTS vapid_keys (
+                id TEXT PRIMARY KEY,
+                public_key TEXT NOT NULL,
+                private_pem TEXT NOT NULL,
+                created_at TEXT
+            );
+
+            CREATE TABLE IF NOT EXISTS push_subscriptions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                house_number INTEGER,
+                phone TEXT,
+                endpoint TEXT UNIQUE NOT NULL,
+                p256dh TEXT NOT NULL,
+                auth TEXT NOT NULL,
+                user_agent TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS notifications (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                target_scope TEXT NOT NULL,
+                target_house_number INTEGER,
+                notif_type TEXT NOT NULL,
+                title TEXT NOT NULL,
+                body TEXT NOT NULL,
+                url TEXT NOT NULL DEFAULT '/',
+                created_at TEXT NOT NULL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_houses_num ON houses(house_number);
             CREATE INDEX IF NOT EXISTS idx_payments_created ON payments(created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_payments_house ON payments(house_number);
             CREATE INDEX IF NOT EXISTS idx_expenses_month ON expenses(month_key DESC, created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_events_date ON events(event_date ASC);
+            CREATE INDEX IF NOT EXISTS idx_push_house ON push_subscriptions(house_number);
+            CREATE INDEX IF NOT EXISTS idx_notif_target ON notifications(target_scope, target_house_number);
             """
         )
         cur = conn.execute("SELECT id FROM settings WHERE id = 'temple_config'")

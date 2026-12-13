@@ -69,6 +69,7 @@ const I18N = {
     completedCountLabel: "Completed",
     startSmsQueueBtn: "▶ Start SMS Queue",
     stopQueueBtn: "⏹ Stop Queue",
+    sendPendingPushBtn: "🔔 Send Pending Amount Push Alert",
     directSmsTitle: "📲 Zero-App Direct SMS (No Gateway / No External App)",
     directSmsDesc: "Tap Send SMS to open your phone's Messages app directly with the devotee's number and Telugu ₹50 reminder pre-filled.",
     eventSmsHeading: "📅 Scheduled Events",
@@ -142,6 +143,7 @@ const I18N = {
     completedCountLabel: "పూర్తయినవి",
     startSmsQueueBtn: "▶ SMS క్యూ ప్రారంభించండి",
     stopQueueBtn: "⏹ క్యూ ఆపండి",
+    sendPendingPushBtn: "🔔 పెండింగ్ చందా పుష్ అలర్ట్ పంపండి",
     directSmsTitle: "📲 యాప్ లేకుండా నేరుగా SMS (Direct SMS)",
     directSmsDesc: "భక్తుల నంబర్ మరియు ₹50 తెలుగు రిమైండర్‌తో Messages యాప్ నేరుగా తెరవడానికి Send SMS నొక్కండి.",
     eventSmsHeading: "📅 ప్రకటించిన కార్యక్రమాలు",
@@ -884,13 +886,22 @@ function renderNewEventSmsBanner() {
         })
         .join("");
 
+  const pushStatsHtml = state.lastEventPushStats
+    ? `<div style="font-size:0.84rem;font-weight:700;color:#15803d;margin-bottom:8px;">🔔 ${
+        state.lang === "te"
+          ? `పుష్ నోటిఫికేషన్ ${state.lastEventPushStats.sent || 0} భక్తుల ఫోన్‌లకు పంపబడింది`
+          : `System Push Alert sent to ${state.lastEventPushStats.sent || 0} devotee device(s)`
+      }</div>`
+    : "";
+
   banner.className = "seva-receipt-card";
   banner.innerHTML = `
     <div style="font-weight:800;font-size:0.98rem;color:var(--primary);margin-bottom:4px;">${heading}</div>
     <div style="font-weight:700;">${title}</div>
-    <div style="font-size:0.85rem;color:var(--muted);margin-bottom:10px;">
+    <div style="font-size:0.85rem;color:var(--muted);margin-bottom:8px;">
       📅 ${ev.event_date || ""} • ⏰ ${ev.event_time || ""} • 📍 ${ev.location || ""}
     </div>
+    ${pushStatsHtml}
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
       ${batchButtons}
     </div>
@@ -1186,6 +1197,27 @@ function initHandlers() {
     });
   });
 
+  if ($("sendPendingPushBtn")) {
+    $("sendPendingPushBtn").addEventListener("click", async () => {
+      if (!state.unlocked) return;
+      try {
+        $("sendPendingPushBtn").disabled = true;
+        const res = await apiFetch("/api/notifications/send-pending-reminders", { method: "POST" });
+        const pendingCnt = res.pending_houses_count || 0;
+        const sentCnt = res.sent || 0;
+        showToast(
+          state.lang === "te"
+            ? `${pendingCnt} పెండింగ్ ఇళ్లకు (${sentCnt} పరికరాలకు) పుష్ అలర్ట్ పంపబడింది!`
+            : `Push reminders triggered for ${pendingCnt} pending house(s) (${sentCnt} device(s) reached). Paid houses skipped.`
+        );
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        $("sendPendingPushBtn").disabled = false;
+      }
+    });
+  }
+
   $("startSmsQueueBtn").addEventListener("click", async () => {
     try {
       state.dialerStatus = await apiFetch("/api/auto-dialer/start", { method: "POST" });
@@ -1223,10 +1255,16 @@ function initHandlers() {
         body: JSON.stringify(payload),
       });
       state.newlyPublishedEvent = (res && res.event) || payload;
+      state.lastEventPushStats = (res && res.push_stats) || null;
       e.target.reset();
       $("evTime").value = "06:30 PM";
       $("evLocation").value = "Main Sanctum, Mana Gudi";
-      showToast(state.lang === "te" ? "కార్యక్రమం పోస్ట్ చేయబడింది!" : "Pooja/Bhajan schedule posted!");
+      const sentCnt = (res && res.push_stats && res.push_stats.sent) || 0;
+      showToast(
+        state.lang === "te"
+          ? `కార్యక్రమం పోస్ట్ అయింది! ${sentCnt} ఫోన్‌లకు పుష్ అలర్ట్ వెళ్లింది.`
+          : `Event posted! Push alert sent to ${sentCnt} device(s).`
+      );
       await loadAllData();
       renderNewEventSmsBanner();
     } catch (err) {

@@ -1,4 +1,4 @@
-const CACHE_NAME = "mana-gudi-v14";
+const CACHE_NAME = "mana-gudi-v15";
 const API_ORIGIN = "http://127.0.0.1:8080";
 const ASSETS = [
   "./",
@@ -39,48 +39,5 @@ self.addEventListener("fetch", (event) => {
   }
   event.respondWith(
     fetch(event.request).catch(() => caches.match(event.request))
-  );
-});
-
-self.addEventListener("push", (event) => {
-  let data = {
-    title: "మన గుడి (Mana Gudi)",
-    body: "New temple update available.",
-    url: "./index.html",
-    tag: "mana-gudi-alert",
-  };
-  if (event.data) {
-    try {
-      const parsed = event.data.json();
-      data = { ...data, ...parsed };
-    } catch (_) {
-      data.body = event.data.text() || data.body;
-    }
-  }
-  event.waitUntil(
-    self.registration.showNotification(data.title, {
-      body: data.body,
-      tag: data.tag || "mana-gudi-alert",
-      renotify: true,
-      vibrate: [200, 100, 200],
-      data: { url: data.url || "./index.html" },
-    })
-  );
-});
-
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || "./index.html";
-  event.waitUntil(
-    clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
-      for (const client of windowClients) {
-        if ("focus" in client) {
-          return client.focus();
-        }
-      }
-      if (clients.openWindow) {
-        return clients.openWindow(targetUrl);
-      }
-    })
   );
 });

@@ -61,8 +61,6 @@ const I18N = {
     myHistoryTitle: "📜 My Contribution History (Date & Time)",
     upcomingEventsTitle: "🪔 Upcoming Poojas & Bhajans",
     fundsSummaryTitle: "🏛️ Temple Funds Summary",
-    enableNotifPrompt: "🔔 Turn on temple alerts for Utsavam events & contribution reminders.",
-    enableNotifBtn: "Enable Alerts",
   },
   te: {
     appTitle: "మన గుడి",
@@ -100,8 +98,6 @@ const I18N = {
     myHistoryTitle: "📜 నా విరాళాల చరిత్ర (తేదీ & సమయం)",
     upcomingEventsTitle: "🪔 రాబోయే పూజలు & భజనలు",
     fundsSummaryTitle: "🏛️ ఆలయ నిల్వ వివరాలు",
-    enableNotifPrompt: "🔔 ఉత్సవాల ప్రకటనలు & చందా రిమైండర్ల కోసం అలర్ట్‌లు ఆన్ చేయండి.",
-    enableNotifBtn: "అలర్ట్‌లు ఆన్ చేయండి",
   },
 };
 
@@ -266,7 +262,6 @@ async function loadDevoteeDashboard() {
   renderEvents();
   renderPubGallery();
   syncUpiQrAndLink();
-  syncPendingNotifications();
 }
 
 function renderDashboard() {
@@ -417,100 +412,6 @@ function renderPubGallery() {
     .join("");
 }
 
-const LAST_NOTIF_KEY = "mana_gudi_last_notif_id";
-
-function urlBase64ToUint8Array(base64String) {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const rawData = window.atob(base64);
-  const outputArray = new Uint8Array(rawData.length);
-  for (let i = 0; i < rawData.length; ++i) {
-    outputArray[i] = rawData.charCodeAt(i);
-  }
-  return outputArray;
-}
-
-function updateNotifBanner() {
-  const banner = $("enableNotifBanner");
-  if (!banner) return;
-  const supported = "Notification" in window && "serviceWorker" in navigator;
-  if (!supported || !state.devotee || Notification.permission !== "default") {
-    banner.classList.add("hidden");
-  } else {
-    banner.classList.remove("hidden");
-  }
-}
-
-async function setupPushNotifications(requestPermissionIfDefault = false) {
-  updateNotifBanner();
-  if (!("Notification" in window) || !("serviceWorker" in navigator) || !state.devotee) return;
-
-  try {
-    let permission = Notification.permission;
-    if (permission === "default" && requestPermissionIfDefault) {
-      permission = await Notification.requestPermission();
-      updateNotifBanner();
-    }
-    if (permission !== "granted") return;
-
-    const reg = await navigator.serviceWorker.ready;
-    if (!reg || !reg.pushManager) return;
-
-    const keyRes = await apiFetch("/api/push/vapid-public-key").catch(() => null);
-    if (!keyRes || !keyRes.publicKey) return;
-
-    let sub = await reg.pushManager.getSubscription();
-    if (!sub) {
-      sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(keyRes.publicKey),
-      });
-    }
-    const subJson = sub.toJSON ? sub.toJSON() : JSON.parse(JSON.stringify(sub));
-    if (subJson && subJson.endpoint && subJson.keys) {
-      await apiFetch("/api/push/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          house_number: state.devotee.house_number,
-          phone: state.devotee.phone || "",
-          subscription: { endpoint: subJson.endpoint, keys: subJson.keys },
-          user_agent: navigator.userAgent || "",
-        }),
-      }).catch(() => {});
-    }
-  } catch (_) {
-    // Graceful fallback: syncPendingNotifications handles active-session SW alerts
-  }
-}
-
-async function syncPendingNotifications() {
-  if (!state.devotee || !("Notification" in window) || Notification.permission !== "granted") return;
-  if (!("serviceWorker" in navigator)) return;
-  try {
-    const sinceId = Number(localStorage.getItem(LAST_NOTIF_KEY) || "0");
-    const res = await apiFetch(`/api/push/pending-for-house/${state.devotee.house_number}?since_id=${sinceId}`);
-    const list = (res && res.notifications) || [];
-    if (!list.length) return;
-    const reg = await navigator.serviceWorker.ready;
-    let maxId = sinceId;
-    for (const n of list) {
-      const nid = Number(n.id || 0);
-      if (nid > maxId) maxId = nid;
-      if (reg && reg.showNotification) {
-        await reg.showNotification(n.title || "మన గుడి", {
-          body: n.body || "",
-          tag: `mg-notif-${nid}`,
-          renotify: true,
-          vibrate: [200, 100, 200],
-          data: { url: "./index.html" },
-        });
-      }
-    }
-    localStorage.setItem(LAST_NOTIF_KEY, String(maxId));
-  } catch (_) {}
-}
-
 function initHandlers() {
   $("langToggle").addEventListener("click", () => {
     state.lang = state.lang === "en" ? "te" : "en";
@@ -558,15 +459,8 @@ function initHandlers() {
 
     localStorage.setItem(DEVOTEE_STORAGE_KEY, JSON.stringify(state.devotee));
     updateAuthView();
-    setupPushNotifications(true);
     await loadDevoteeDashboard();
   });
-
-  if ($("enableNotifBtn")) {
-    $("enableNotifBtn").addEventListener("click", () => {
-      setupPushNotifications(true);
-    });
-  }
 
   // Quick chips for ₹50+ contribution + live UPI QR/link sync
   const chips = $("pubAmountQuickChips");
@@ -617,7 +511,6 @@ function initHandlers() {
     if (state.launchedUpiApp && $("upiReturnBanner")) {
       $("upiReturnBanner").classList.remove("hidden");
     }
-    syncPendingNotifications();
   });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && state.launchedUpiApp && $("upiReturnBanner")) {
@@ -687,7 +580,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const localPays = JSON.parse(localStorage.getItem(LOCAL_PAYMENTS_KEY) || "[]");
     state.myPayments = localPays.filter((p) => p.house_number === state.devotee.house_number);
     renderMyPayments();
-    setupPushNotifications(false);
     loadDevoteeDashboard();
   }
 });

@@ -778,24 +778,9 @@ def create_event(payload: EventCreate):
                 now,
             ),
         )
-        notif_title = "మన గుడి ఉత్సవం"
-        notif_body = f"{title_te} • {payload.event_date} {payload.event_time} ({loc_clean}). అందరూ ఆహ్వానితులే!"
-        conn.execute(
-            """
-            INSERT INTO notifications (target_scope, target_house_number, notif_type, title, body, url, created_at)
-            VALUES ('all', NULL, 'event', ?, ?, '/', ?)
-            """,
-            (notif_title, notif_body, now),
-        )
         conn.commit()
-
-        subs = conn.execute("SELECT * FROM push_subscriptions").fetchall()
-        push_stats = _dispatch_push_to_subscriptions(
-            conn, subs, title=notif_title, body=notif_body, url="/", tag=f"event-{cur.lastrowid}"
-        )
-
         row = conn.execute("SELECT * FROM events WHERE id = ?", (cur.lastrowid,)).fetchone()
-        return {"message": "Event posted", "event": row_to_dict(row), "push_stats": push_stats}
+        return {"message": "Event posted", "event": row_to_dict(row)}
     finally:
         conn.close()
 

@@ -91,8 +91,8 @@
 
           <nav class="admin-tabs-bar" aria-label="Organizer Sections">
             <button type="button" class="admin-tab-btn active" data-tab="contributions">
-              <span>🪔</span>
-              <span data-i18n="tabContributions">చందాలు &amp; ఖర్చులు</span>
+              <span>💬</span>
+              <span data-i18n="tabContributions">చందాలు &amp; SMS</span>
             </button>
             <button type="button" class="admin-tab-btn" data-tab="events">
               <span>🪔</span>
@@ -144,10 +144,10 @@
             </form>
           </div>
 
-          <!-- Direct Push Notifications (Targeted to Pending Households Only) -->
+          <!-- Direct Native SMS Reminders -->
           <div class="card">
             <h2 class="card-title">
-              <span data-i18n="pushNotifTitle">🔔 Pending Amount Push Alerts</span>
+              <span data-i18n="smsQueueTitle">💬 Direct SMS Reminders</span>
             </h2>
             <div class="balance-grid" style="margin-top:0;margin-bottom:12px;grid-template-columns:1fr;">
               <div class="stat-pill">
@@ -156,24 +156,62 @@
               </div>
             </div>
 
-            <button type="button" id="sendPendingPushBtn" class="btn btn-accent btn-block" data-i18n="sendPendingPushBtn">
-              🔔 Send Pending Amount Push Alert
-            </button>
-            <div id="pushReminderStatus" style="font-size:0.86rem;color:var(--muted);margin-top:8px;font-weight:700;"></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+              <button type="button" id="startSmsQueueBtn" class="btn btn-primary" style="flex:1;" data-i18n="startSmsQueueBtn">
+                ▶ Load Pending SMS List
+              </button>
+              <button type="button" id="stopSmsQueueBtn" class="btn btn-outline" style="flex:1;" data-i18n="stopQueueBtn">
+                ⏹ Clear List
+              </button>
+            </div>
+
+            <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px;font-size:0.88rem;">
+              <div style="font-weight:800;color:var(--primary-dark);margin-bottom:4px;" data-i18n="directSmsTitle">
+                📲 Zero-App Direct SMS (No Gateway / No External App)
+              </div>
+              <div style="color:var(--muted);line-height:1.45;" data-i18n="directSmsDesc">
+                Tap Send SMS to open your phone's Messages app directly with the devotee's number and Telugu ₹50 reminder pre-filled.
+              </div>
+            </div>
+
+            <div id="smsSendAllContainer" style="margin-bottom:12px;"></div>
+
+            <div style="overflow-x:auto;">
+              <table style="width:100%;border-collapse:collapse;font-size:0.88rem;">
+                <thead>
+                  <tr style="border-bottom:2px solid var(--border);text-align:left;">
+                    <th style="padding:6px 4px;">House</th>
+                    <th style="padding:6px 4px;">Receiver Phone</th>
+                    <th style="padding:6px 4px;text-align:right;">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="smsQueueBody"></tbody>
+              </table>
+            </div>
           </div>
 
-          <!-- Add Temple Expense (Immediate, No Approval Needed) -->
+          <!-- Add Temple Expense (Immediate, With Bill Photo) -->
           <div class="card">
             <h2 class="card-title" data-i18n="r1PassBillTitle">🧾 Add Temple Expense</h2>
             <form id="passBillForm" class="form-grid">
               <div class="form-grid two-col">
                 <div>
-                  <label class="field-label" for="pBillWhere" data-i18n="whereItWentLabel">Work / Reason (ఏ పని)</label>
-                  <input id="pBillWhere" type="text" required placeholder="e.g. Pooja flowers, oil, coconuts" />
+                  <label class="field-label" for="pBillWhere" data-i18n="whereItWentLabel">Vendor / Work (ఏ పని)</label>
+                  <input id="pBillWhere" type="text" required placeholder="e.g. Sri Sai Pooja Stores / Flowers" />
                 </div>
                 <div>
                   <label class="field-label" for="pBillAmount" data-i18n="amountLabel">Amount (ఖర్చు మొత్తం ₹)</label>
                   <input id="pBillAmount" type="number" min="1" required placeholder="15" />
+                </div>
+              </div>
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="pBillWhy" data-i18n="whyLabel">Purpose / Details (Optional)</label>
+                  <input id="pBillWhy" type="text" placeholder="Oil, incense sticks, coconuts..." />
+                </div>
+                <div>
+                  <label class="field-label" for="pBillFile" data-i18n="billPhotoUploadLabel">Upload Bill Photo (Optional)</label>
+                  <input id="pBillFile" type="file" accept="image/*,.pdf" />
                 </div>
               </div>
               <button type="submit" class="btn btn-primary btn-block" data-i18n="passBillBtn">

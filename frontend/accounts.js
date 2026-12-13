@@ -290,7 +290,13 @@ function renderFullLedger() {
               <div><strong>${item.title}</strong></div>
               <div style="font-size:0.86rem;color:var(--muted);">${item.subtitle}</div>
               <div style="font-size:0.82rem;color:var(--primary-dark);font-weight:700;margin-top:2px;">🕒 ${formatDateTime(item.created_at)}</div>
-              ${item.bill_url ? `<a href="${item.bill_url}" target="_blank" style="font-size:0.84rem;font-weight:700;">🧾 View Receipt</a>` : ""}
+              ${
+                item.bill_url
+                  ? item.bill_url.toLowerCase().endsWith(".pdf")
+                    ? `<div style="margin-top:6px;"><a href="${item.bill_url}" target="_blank" style="font-size:0.84rem;font-weight:700;">🧾 View Bill PDF</a></div>`
+                    : `<div style="margin-top:6px;"><a href="${item.bill_url}" target="_blank" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-size:0.82rem;font-weight:700;color:var(--primary-dark);"><img src="${item.bill_url}" alt="Bill" style="width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--border);" /><span>🧾 View Bill Photo</span></a></div>`
+                  : ""
+              }
             </div>
             <span class="amount-tag" style="color:${amtColor};">${sign}${formatINR(item.amount)}</span>
           </div>

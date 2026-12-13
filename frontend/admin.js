@@ -36,8 +36,7 @@ const I18N = {
     totalCollectedLabel: "Total Collected",
     totalExpensesLabel: "Total Expenses",
     netBalanceLabel: "Net Balance",
-    tabContributions: "చందాలు & ఖర్చులు",
-    pushNotifTitle: "🔔 Pending Amount Push Alerts",
+    tabContributions: "చందాలు & SMS",
     tabEvents: "ఈవెంట్స్",
     tabQr: "QR & గ్యాలరీ",
     tabDevotees: "భక్తులు",
@@ -111,8 +110,7 @@ const I18N = {
     totalCollectedLabel: "మొత్తం వసూళ్లు",
     totalExpensesLabel: "మొత్తం ఖర్చు",
     netBalanceLabel: "నిల్వ / Balance",
-    tabContributions: "చందాలు & ఖర్చులు",
-    pushNotifTitle: "🔔 పెండింగ్ చందా పుష్ అలర్ట్‌లు",
+    tabContributions: "చందాలు & SMS",
     tabEvents: "ఈవెంట్స్",
     tabQr: "QR & గ్యాలరీ",
     tabDevotees: "భక్తులు",
@@ -659,6 +657,11 @@ function renderHouses() {
           <span class="h-num">${h.house_code}</span>
           <span class="h-name">${name}</span>
           <span class="h-status">${getStatusLabel(h.status)}</span>
+          ${
+            !isPaid && h.phone
+              ? `<a href="${smsHref}" class="btn btn-soft btn-sm" style="margin-top:4px;min-height:26px;padding:2px 6px;font-size:0.72rem;text-decoration:none;" onclick="event.stopPropagation();">💬 ${smsLabel}</a>`
+              : ""
+          }
         </div>
       `;
     })
@@ -675,6 +678,11 @@ function renderHouses() {
   });
 }
 
+function resolveBillUrl(url) {
+  if (!url) return "";
+  return url.startsWith("/uploads/") ? `${API_BASE}${url}` : url;
+}
+
 function renderExpenses() {
   const el = $("r1ExpensesList");
   if (!el) return;
@@ -689,6 +697,13 @@ function renderExpenses() {
       const where = state.lang === "te" ? e.where_it_went_te || e.where_it_went : e.where_it_went;
       const why = state.lang === "te" ? e.why_te || e.why : e.why;
       const desc = why && why !== where ? `<div style="font-size:0.86rem;color:var(--muted);">${why}</div>` : "";
+      const billHref = resolveBillUrl(e.bill_url);
+      const isPdf = billHref && billHref.toLowerCase().endsWith(".pdf");
+      const billHtml = billHref
+        ? isPdf
+          ? `<div style="margin-top:6px;"><a href="${billHref}" target="_blank" style="font-size:0.84rem;font-weight:700;">🧾 View Bill PDF</a></div>`
+          : `<div style="margin-top:6px;"><a href="${billHref}" target="_blank" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-size:0.82rem;font-weight:700;color:var(--primary-dark);"><img src="${billHref}" alt="Bill" style="width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--border);" /><span>🧾 View Bill Photo</span></a></div>`
+        : "";
       return `
         <div class="list-card">
           <div class="list-card-top">
@@ -696,6 +711,7 @@ function renderExpenses() {
               <strong>${where}</strong>
               ${desc}
               <div style="font-size:0.82rem;color:var(--primary-dark);font-weight:700;margin-top:2px;">🕒 ${formatDateTime(e.created_at)}</div>
+              ${billHtml}
             </div>
             <span class="amount-tag" style="color:#b91c1c;">-${formatINR(e.amount)}</span>
           </div>
@@ -797,10 +813,47 @@ function renderSendAllPendingControls() {
 }
 
 function renderAutoDialerQueue() {
-  const pendingCount = state.houses.filter((h) => h.status !== "paid" && h.status !== "advance").length;
+  renderSendAllPendingControls();
+  const ds = state.dialerStatus;
+  if (!ds) return;
+  const counts = ds.counts || {};
   if ($("dialerQueuedCount")) {
-    $("dialerQueuedCount").textContent = `${pendingCount}`;
+    $("dialerQueuedCount").textContent = `${(counts.queued || 0) + (counts.calling || 0)}`;
   }
+
+  const tbody = $("smsQueueBody");
+  if (!tbody) return;
+  const rows = ds.queue || [];
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="3" style="padding:10px 4px;color:var(--muted);">${
+      state.lang === "te"
+        ? "పెండింగ్ SMS జాబితా ఖాళీగా ఉంది."
+        : "No pending houses in SMS list. Click \"Load Pending SMS List\" after devotees register."
+    }</td></tr>`;
+    return;
+  }
+
+  const sendSmsLabel = state.lang === "te" ? "SMS పంపు" : "Send SMS";
+
+  tbody.innerHTML = rows
+    .slice(0, 20)
+    .map((item) => {
+      const smsHref = buildContributionSmsHref(
+        item.receiver_phone,
+        item.house_id,
+        item.resident_name_te || item.resident_name
+      );
+      return `
+        <tr style="border-bottom:1px solid var(--border);">
+          <td style="padding:6px 4px;"><strong>${item.house_id}</strong></td>
+          <td style="padding:6px 4px;">${formatPhoneForSms(item.receiver_phone) || item.receiver_phone}</td>
+          <td style="padding:6px 4px;text-align:right;white-space:nowrap;">
+            <a href="${smsHref}" class="btn btn-primary btn-sm" style="min-height:32px;padding:4px 10px;font-size:0.8rem;text-decoration:none;">💬 ${sendSmsLabel}</a>
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
 }
 
 function renderNewEventSmsBanner() {
@@ -813,28 +866,65 @@ function renderNewEventSmsBanner() {
     return;
   }
 
+  const devoteesWithPhone = state.houses.filter((h) => Boolean(formatPhoneForSms(h.phone)));
+  const combinedRecipients = extractUniqueIndianRecipients(devoteesWithPhone);
+
   const title = state.lang === "te" ? ev.title_te || ev.title : ev.title;
+  const evBody = buildEventSmsBody(ev);
+  const batches = chunkArray(combinedRecipients, 20);
+  state.eventSmsBatches = batches;
+  state.eventSmsBody = evBody;
+
   const heading =
     state.lang === "te"
-      ? "🎉 కొత్త కార్యక్రమం ప్రకటించబడింది — పుష్ నోటిఫికేషన్ పంపబడింది"
-      : "🎉 New Event Published — Push Notification Sent";
-
-  const sentCnt = (state.lastEventPushStats && state.lastEventPushStats.sent) || 0;
-  const pushStatsHtml = `<div style="font-size:0.86rem;font-weight:700;color:#15803d;">🔔 ${
+      ? "🎉 కొత్త కార్యక్రమం ప్రకటించబడింది — నేరుగా SMS పంపండి"
+      : "🎉 New Event Published — Send Direct SMS";
+  const sendAllEvLabel =
     state.lang === "te"
-      ? `భక్తులందరికీ (${sentCnt} పరికరాలకు) పుష్ నోటిఫికేషన్ పంపబడింది`
-      : `Broadcast push alert sent to all Role 3 devotees (${sentCnt} device(s))`
-  }</div>`;
+      ? `అందరికీ ఈవెంట్ SMS (${combinedRecipients.length})`
+      : `Send Event SMS to All (${combinedRecipients.length})`;
+
+  const batchButtons = !batches.length
+    ? `<span style="font-size:0.85rem;color:var(--muted);">${
+        state.lang === "te" ? "నమోదైన భక్తుల ఫోన్ నంబర్లు ఇంకా లేవు." : "No registered devotee phone numbers yet."
+      }</span>`
+    : batches.length === 1
+    ? `<button type="button" data-batch-idx="0" class="btn btn-primary btn-sm open-event-batch-btn">📲 ${sendAllEvLabel}</button>`
+    : batches
+        .map((batch, bIdx) => {
+          const start = bIdx * 20 + 1;
+          const end = start + batch.length - 1;
+          const bLabel =
+            state.lang === "te"
+              ? `ఈవెంట్ SMS బ్యాచ్ ${bIdx + 1} (${start}–${end})`
+              : `Event Batch ${bIdx + 1} (${start}–${end})`;
+          return `<button type="button" data-batch-idx="${bIdx}" class="btn btn-primary btn-sm open-event-batch-btn">📲 ${bLabel}</button>`;
+        })
+        .join("");
 
   banner.className = "seva-receipt-card";
   banner.innerHTML = `
     <div style="font-weight:800;font-size:0.98rem;color:var(--primary);margin-bottom:4px;">${heading}</div>
     <div style="font-weight:700;">${title}</div>
-    <div style="font-size:0.85rem;color:var(--muted);margin-bottom:8px;">
+    <div style="font-size:0.85rem;color:var(--muted);margin-bottom:10px;">
       📅 ${ev.event_date || ""} • ⏰ ${ev.event_time || ""} • 📍 ${ev.location || ""}
     </div>
-    ${pushStatsHtml}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      ${batchButtons}
+    </div>
   `;
+
+  banner.querySelectorAll(".open-event-batch-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.getAttribute("data-batch-idx")) || 0;
+      const batch = (state.eventSmsBatches && state.eventSmsBatches[idx]) || [];
+      const modalTitle =
+        state.lang === "te"
+          ? `📲 ఈవెంట్ SMS బ్యాచ్ (${batch.length})`
+          : `📲 Event SMS Batch (${batch.length})`;
+      openSmsBatchModal(modalTitle, batch, state.eventSmsBody);
+    });
+  });
 }
 
 function renderDevoteesDirectory() {
@@ -1114,30 +1204,24 @@ function initHandlers() {
     });
   });
 
-  if ($("sendPendingPushBtn")) {
-    $("sendPendingPushBtn").addEventListener("click", async () => {
-      if (!state.unlocked) return;
-      try {
-        $("sendPendingPushBtn").disabled = true;
-        const res = await apiFetch("/api/notifications/send-pending-reminders", { method: "POST" });
-        const pendingCnt = res.pending_houses_count || 0;
-        const sentCnt = res.sent || 0;
-        const statusMsg =
-          state.lang === "te"
-            ? `✓ ${pendingCnt} పెండింగ్ ఇళ్లకు (${sentCnt} పరికరాలకు) పుష్ అలర్ట్ పంపబడింది. చెల్లించిన ఇళ్లకు పంపబడలేదు.`
-            : `✓ Sent push alert to ${pendingCnt} pending household(s) (${sentCnt} device(s)). Paid households skipped.`;
-        if ($("pushReminderStatus")) {
-          $("pushReminderStatus").textContent = statusMsg;
-          $("pushReminderStatus").style.color = "#15803d";
-        }
-        showToast(statusMsg);
-      } catch (err) {
-        showToast(err.message);
-      } finally {
-        $("sendPendingPushBtn").disabled = false;
-      }
-    });
-  }
+  $("startSmsQueueBtn").addEventListener("click", async () => {
+    try {
+      state.dialerStatus = await apiFetch("/api/auto-dialer/start", { method: "POST" });
+      renderAutoDialerQueue();
+      showToast(state.lang === "te" ? "SMS క్యూ ప్రారంభమైంది!" : "Pending SMS list loaded!");
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+  $("stopSmsQueueBtn").addEventListener("click", async () => {
+    try {
+      state.dialerStatus = await apiFetch("/api/auto-dialer/stop", { method: "POST" });
+      renderAutoDialerQueue();
+      showToast(state.lang === "te" ? "SMS క్యూ ఆపబడింది" : "SMS list cleared");
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
 
   $("eventForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1157,16 +1241,10 @@ function initHandlers() {
         body: JSON.stringify(payload),
       });
       state.newlyPublishedEvent = (res && res.event) || payload;
-      state.lastEventPushStats = (res && res.push_stats) || null;
       e.target.reset();
       $("evTime").value = "06:30 PM";
       $("evLocation").value = "Main Sanctum, Mana Gudi";
-      const sentCnt = (res && res.push_stats && res.push_stats.sent) || 0;
-      showToast(
-        state.lang === "te"
-          ? `కార్యక్రమం పోస్ట్ అయింది! ${sentCnt} ఫోన్‌లకు పుష్ అలర్ట్ వెళ్లింది.`
-          : `Event posted! Push alert sent to ${sentCnt} device(s).`
-      );
+      showToast(state.lang === "te" ? "కార్యక్రమం పోస్ట్ చేయబడింది!" : "Pooja/Bhajan schedule posted!");
       await loadAllData();
       renderNewEventSmsBanner();
     } catch (err) {
@@ -1183,14 +1261,17 @@ function initHandlers() {
       return;
     }
     try {
+      const billUrl = $("pBillFile") ? await uploadOptionalBill($("pBillFile")) : "";
+      const whyVal = ($("pBillWhy") && $("pBillWhy").value.trim()) || workReason;
       const expRes = await apiFetch("/api/expenses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           where_it_went: workReason,
           amount,
-          why: workReason,
+          why: whyVal,
           source: "cash",
+          bill_url: billUrl,
           status: "logged",
           submitted_by: "Temple Organizer",
           logged_by: "Temple Organizer",

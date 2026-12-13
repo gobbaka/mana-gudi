@@ -1,3 +1,4 @@
+import os
 import re
 import sqlite3
 import uuid
@@ -1266,6 +1267,28 @@ def complete_auto_dialer_call(
         )
         conn.commit()
         return _build_dialer_status(conn)
+    finally:
+        conn.close()
+
+
+class AdminResetRequest(BaseModel):
+    pin: str = Field(..., min_length=4)
+
+
+@app.post("/api/admin/reset-test-data")
+def reset_test_data(payload: AdminResetRequest):
+    expected_pin = (os.getenv("ORGANIZER_PIN") or "1346").strip()
+    if payload.pin.strip() != expected_pin:
+        raise HTTPException(status_code=403, detail="Invalid Organizer PIN")
+    init_db()
+    conn = get_conn()
+    try:
+        deleted = {}
+        for table in ("payments", "expenses", "events", "houses", "auto_dialer_queue", "reminders"):
+            cur = conn.execute(f"DELETE FROM {table}")
+            deleted[table] = cur.rowcount
+        conn.commit()
+        return {"message": "All test data cleared (settings & UPI config preserved)", "deleted": deleted}
     finally:
         conn.close()
 

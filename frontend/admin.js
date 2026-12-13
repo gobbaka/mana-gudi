@@ -81,6 +81,9 @@ const I18N = {
     statusPaid: "Paid",
     statusPending: "Pending",
     r1RecentPaymentsTitle: "📜 Recent Contributions (Date & Time)",
+    resetTestTitle: "🗑️ Reset Test Data",
+    resetTestDesc: "Clear all houses, payments, expenses, and events before production launch. Admin PIN & UPI QR settings remain safe.",
+    resetTestBtn: "🗑️ Reset Test Data (PIN Required)",
     r1PostEventTitle: "🪔 Post Pooja / Bhajan Schedule",
     eventTitleLabel: "Event Title (English)",
     eventTitleTeLabel: "Event Title (Telugu - Optional)",
@@ -156,6 +159,9 @@ const I18N = {
     statusPaid: "చెల్లించారు",
     statusPending: "బాకీ",
     r1RecentPaymentsTitle: "📜 ఇటీవలి విరాళాలు (తేదీ & సమయం)",
+    resetTestTitle: "🗑️ టెస్ట్ డేటా క్లియర్ చేయండి",
+    resetTestDesc: "అన్ని ఇళ్లు, విరాళాలు, ఖర్చులు మరియు కార్యక్రమాలను క్లియర్ చేయండి. PIN మరియు UPI QR సెట్టింగ్స్ భద్రంగా ఉంటాయి.",
+    resetTestBtn: "🗑️ టెస్ట్ డేటా క్లియర్ చేయండి (PIN అవసరం)",
     r1PostEventTitle: "🪔 పూజ / భజన కార్యక్రమం ప్రకటించండి",
     eventTitleLabel: "కార్యక్రమం పేరు (ఇంగ్లీష్)",
     eventTitleTeLabel: "కార్యక్రమం పేరు (తెలుగు)",
@@ -1163,6 +1169,37 @@ function initHandlers() {
       } catch (err) {
         btn.disabled = false;
         showToast(err.message);
+      }
+    });
+  }
+
+  if ($("resetTestDataBtn")) {
+    $("resetTestDataBtn").addEventListener("click", async () => {
+      if (!state.unlocked) return;
+      const confirmMsg =
+        state.lang === "te"
+          ? "అన్ని టెస్ట్ ఇళ్లు, విరాళాలు, ఖర్చులు మరియు కార్యక్రమాలను శాశ్వతంగా తొలగించాలా? (UPI QR & PIN అలాగే ఉంటాయి)"
+          : "Permanently delete ALL houses, payments, expenses, and events? (Admin PIN & UPI QR config will be kept)";
+      if (!window.confirm(confirmMsg)) return;
+      const pinPrompt =
+        state.lang === "te" ? "నిర్ధారించడానికి 4-అంకెల Organizer PIN నమోదు చేయండి:" : "Enter 4-digit Organizer PIN to confirm reset:";
+      const enteredPin = window.prompt(pinPrompt);
+      if (!enteredPin) return;
+      try {
+        $("resetTestDataBtn").disabled = true;
+        await apiFetch("/api/admin/reset-test-data", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pin: enteredPin.trim() }),
+        });
+        clearLegacyLocalStorage();
+        state.newlyPublishedEvent = null;
+        showToast(state.lang === "te" ? "అన్ని టెస్ట్ డేటా క్లియర్ చేయబడ్డాయి!" : "All test data cleared!");
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        $("resetTestDataBtn").disabled = false;
       }
     });
   }

@@ -816,7 +816,7 @@ function renderSendAllPendingControls() {
   if (!container) return;
 
   const bodyText = buildGeneralReminderBody();
-  const pendingHouses = state.houses.filter((h) => h.status !== "paid" && h.status !== "advance");
+  const pendingHouses = state.houses.filter((h) => h.status === "pending");
   const pendingRecipients = extractUniqueIndianRecipients(pendingHouses);
 
   if (!pendingRecipients.length) {
@@ -876,14 +876,16 @@ function renderAutoDialerQueue() {
   renderSendAllPendingControls();
   const ds = state.dialerStatus;
   if (!ds) return;
-  const counts = ds.counts || {};
+  const pendingHouseNums = new Set(
+    state.houses.filter((h) => h.status === "pending").map((h) => Number(h.house_number))
+  );
+  const rows = (ds.queue || []).filter((item) => pendingHouseNums.has(Number(item.house_number)));
   if ($("dialerQueuedCount")) {
-    $("dialerQueuedCount").textContent = `${(counts.queued || 0) + (counts.calling || 0)}`;
+    $("dialerQueuedCount").textContent = `${rows.length}`;
   }
 
   const tbody = $("smsQueueBody");
   if (!tbody) return;
-  const rows = ds.queue || [];
   if (!rows.length) {
     tbody.innerHTML = `<tr><td colspan="3" style="padding:10px 4px;color:var(--muted);">${
       state.lang === "te"

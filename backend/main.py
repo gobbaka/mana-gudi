@@ -310,7 +310,7 @@ def get_dashboard(role: Optional[str] = Query(default="role1")):
         }
 
         if role != "role3":
-            counts = {"paid": 0, "advance": 0, "pending": 0}
+            counts = {"paid": 0, "advance": 0, "pending": 0, "verification_pending": 0}
             for r in conn.execute("SELECT status, COUNT(*) AS cnt FROM houses GROUP BY status").fetchall():
                 if r["status"] in counts:
                     counts[r["status"]] = r["cnt"]
@@ -322,6 +322,7 @@ def get_dashboard(role: Optional[str] = Query(default="role1")):
                 "houses_paid": counts["paid"],
                 "houses_advance": counts["advance"],
                 "houses_pending": counts["pending"],
+                "houses_verifying": counts["verification_pending"],
                 "total_houses": sum(counts.values()),
                 "pending_bills_count": pending_bills,
             })

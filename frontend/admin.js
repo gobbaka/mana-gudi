@@ -393,6 +393,9 @@ function syncRole1HouseEditor() {
 }
 
 function getStatusLabel(status) {
+  if (status === "verification_pending") {
+    return state.lang === "te" ? "ధృవీకరణలో" : "Pending Verify";
+  }
   const isPaid = status === "paid" || status === "advance";
   if (state.lang === "te") return isPaid ? "చెల్లించారు" : "బాకీ";
   return isPaid ? "PAID" : "PENDING";
@@ -659,7 +662,11 @@ function renderHouses() {
         <div class="house-tile ${cls}" data-house="${h.house_number}" role="button" tabindex="0">
           <span class="h-num">${h.house_code}</span>
           <span class="h-name">${name}</span>
-          <span class="h-status">${getStatusLabel(h.status)}</span>
+          <span class="h-status"${
+            h.status === "verification_pending"
+              ? ' style="color:#b45309;background:#fef3c7;padding:2px 6px;border-radius:6px;"'
+              : ""
+          }>${getStatusLabel(h.status)}</span>
           ${
             !isPaid && h.phone
               ? `<a href="${smsHref}" class="btn btn-soft btn-sm" style="margin-top:4px;min-height:26px;padding:2px 6px;font-size:0.72rem;text-decoration:none;" onclick="event.stopPropagation();">💬 ${smsLabel}</a>`

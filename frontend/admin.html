@@ -328,38 +328,30 @@
             <div id="r1GalleryGrid" class="gallery-grid"></div>
           </div>
 
-          <!-- Pass Expense Bill to Accounts -->
+          <!-- Add Temple Expense (Immediate, No Approval Needed) -->
           <div class="card">
-            <h2 class="card-title" data-i18n="r1PassBillTitle">🧾 Pass Expense Bill to Accounts</h2>
+            <h2 class="card-title" data-i18n="r1PassBillTitle">🧾 Add Temple Expense</h2>
             <form id="passBillForm" class="form-grid">
               <div class="form-grid two-col">
                 <div>
-                  <label class="field-label" for="pBillWhere" data-i18n="whereItWentLabel">Where it went (Vendor / Item)</label>
-                  <input id="pBillWhere" type="text" required placeholder="e.g. Sri Sai Pooja Stores" />
+                  <label class="field-label" for="pBillWhere" data-i18n="whereItWentLabel">Work / Reason (ఏ పని)</label>
+                  <input id="pBillWhere" type="text" required placeholder="e.g. Pooja flowers, oil, coconuts" />
                 </div>
                 <div>
-                  <label class="field-label" for="pBillAmount" data-i18n="amountLabel">How much (₹)</label>
-                  <input id="pBillAmount" type="number" min="1" required placeholder="250" />
+                  <label class="field-label" for="pBillAmount" data-i18n="amountLabel">Amount (ఖర్చు మొత్తం ₹)</label>
+                  <input id="pBillAmount" type="number" min="1" required placeholder="15" />
                 </div>
               </div>
-              <div>
-                <label class="field-label" for="pBillWhy" data-i18n="whyLabel">Why (Purpose)</label>
-                <input id="pBillWhy" type="text" required placeholder="Oil, incense sticks, and coconuts for Pooja" />
-              </div>
-              <div class="form-grid two-col">
-                <div>
-                  <label class="field-label" for="pBillFile" data-i18n="billPhotoUploadLabel">Upload Bill Photo (Optional)</label>
-                  <input id="pBillFile" type="file" accept="image/*,.pdf" />
-                </div>
-                <div>
-                  <label class="field-label" for="pBillUrl" data-i18n="billUrlLabel">Or Bill Photo URL</label>
-                  <input id="pBillUrl" type="url" placeholder="https://..." />
-                </div>
-              </div>
-              <button type="submit" class="btn btn-outline btn-block" data-i18n="passBillBtn">
-                Submit Bill
+              <button type="submit" class="btn btn-primary btn-block" data-i18n="passBillBtn">
+                Save Expense &amp; Update Balance
               </button>
             </form>
+          </div>
+
+          <!-- Role 1 Expenses List -->
+          <div class="card">
+            <h2 class="card-title" data-i18n="r1ExpensesListTitle">📋 Recorded Temple Expenses</h2>
+            <div id="r1ExpensesList" class="item-list"></div>
           </div>
         </section>
 

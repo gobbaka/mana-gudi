@@ -435,7 +435,7 @@ function renderExpenses() {
               <strong>${where}</strong>
               <div style="font-size:0.9rem;color:var(--muted);">${why}</div>
               <div style="font-size:0.82rem;color:var(--primary-dark);font-weight:700;margin-top:4px;">
-                ${e.source === "bank" ? "Bank (UPI)" : "Cash"} • ${e.month_key || ""}
+                🕒 ${e.month_key || ""}
               </div>
               ${billHref ? `<a href="${billHref}" target="_blank" style="font-size:0.85rem;font-weight:700;">🧾 View Receipt / Bill</a>` : ""}
             </div>

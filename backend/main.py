@@ -85,13 +85,13 @@ class ExpenseCreate(BaseModel):
     where_it_went: str = Field(..., min_length=2)
     where_it_went_te: str = ""
     amount: int = Field(..., ge=1)
-    why: str = Field(..., min_length=2)
+    why: str = ""
     why_te: str = ""
-    source: Literal["cash", "bank"] = "cash"
+    source: str = "cash"
     bill_url: str = ""
     status: Literal["logged", "pending_review"] = "logged"
-    submitted_by: str = "Account Writer"
-    logged_by: str = "Account Writer"
+    submitted_by: str = "Temple Organizer"
+    logged_by: str = "Temple Organizer"
     month_key: Optional[str] = None
 
 
@@ -284,18 +284,22 @@ def get_dashboard(role: Optional[str] = Query(default="role1")):
         bank_out = conn.execute(
             "SELECT COALESCE(SUM(amount), 0) AS total FROM expenses WHERE status = 'logged' AND source = 'bank'"
         ).fetchone()["total"]
+        total_expenses = conn.execute(
+            "SELECT COALESCE(SUM(amount), 0) AS total FROM expenses WHERE status = 'logged'"
+        ).fetchone()["total"]
 
         cash_in_hand = cash_in - cash_out
         bank_balance = bank_in - bank_out
-        total_balance = cash_in_hand + bank_balance
+        total_collected = cash_in + bank_in
+        total_balance = total_collected - total_expenses
         upcoming_events_count = conn.execute("SELECT COUNT(*) AS cnt FROM events").fetchone()["cnt"]
 
         response = {
             "cash_in_hand": cash_in_hand,
             "bank_balance": bank_balance,
             "total_balance": total_balance,
-            "total_collected": cash_in + bank_in,
-            "total_expenses": cash_out + bank_out,
+            "total_collected": total_collected,
+            "total_expenses": total_expenses,
             "cash_collected": cash_in,
             "upi_collected": bank_in,
             "cash_spent": cash_out,
@@ -611,8 +615,9 @@ def create_expense(payload: ExpenseCreate):
     month_key = payload.month_key or datetime.now(timezone.utc).strftime("%Y-%m")
     where_clean = payload.where_it_went.strip()
     where_te = payload.where_it_went_te.strip() or where_clean
-    why_clean = payload.why.strip()
+    why_clean = payload.why.strip() or where_clean
     why_te = payload.why_te.strip() or why_clean
+    source_clean = payload.source if payload.source in ("cash", "bank") else "cash"
 
     conn = get_conn()
     try:
@@ -629,9 +634,9 @@ def create_expense(payload: ExpenseCreate):
                 payload.amount,
                 why_clean,
                 why_te,
-                payload.source,
+                source_clean,
                 payload.bill_url.strip(),
-                payload.status,
+                "logged",
                 payload.submitted_by,
                 payload.logged_by,
                 month_key,

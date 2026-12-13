@@ -125,15 +125,6 @@
               <strong id="r2LoggedCount">0</strong>
             </div>
           </div>
-
-          <!-- Pending Bills from Organizer -->
-          <div class="card">
-            <h2 class="card-title">
-              <span data-i18n="r2PendingBillsTitle">📥 Bills Passed by Organizer</span>
-              <span class="badge badge-pending" id="pendingBillsBadge">0</span>
-            </h2>
-            <div id="pendingBillsList" class="item-list"></div>
-          </div>
         </section>
 
         <!-- ==================== TAB 2: ఖర్చు నమోదు (ADD EXPENSE) ==================== -->
@@ -143,40 +134,17 @@
             <form id="expenseForm" class="form-grid">
               <div class="form-grid two-col">
                 <div>
-                  <label class="field-label" for="exWhere" data-i18n="whereItWentLabel">Title / Category (Where it went)</label>
+                  <label class="field-label" for="exWhere" data-i18n="whereItWentLabel">Work / Reason (ఏ పని)</label>
                   <input id="exWhere" type="text" required placeholder="e.g. Flowers, Priest Dakshina, Electricity" />
                 </div>
                 <div>
-                  <label class="field-label" for="exAmount" data-i18n="amountLabel">Amount (₹)</label>
+                  <label class="field-label" for="exAmount" data-i18n="amountLabel">Amount (ఖర్చు మొత్తం ₹)</label>
                   <input id="exAmount" type="number" min="1" required placeholder="500" />
                 </div>
               </div>
-              <div class="form-grid two-col">
-                <div>
-                  <label class="field-label" for="exSource" data-i18n="paidFromLabel">Paid From</label>
-                  <select id="exSource">
-                    <option value="cash">Cash in Hand</option>
-                    <option value="bank">Bank Account (UPI)</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="field-label" for="exDate" data-i18n="dateLabel">Date</label>
-                  <input id="exDate" type="date" required />
-                </div>
-              </div>
               <div>
-                <label class="field-label" for="exWhy" data-i18n="whyLabel">Notes / Purpose</label>
-                <textarea id="exWhy" rows="2" required placeholder="Describe why this expense was made..."></textarea>
-              </div>
-              <div class="form-grid two-col">
-                <div>
-                  <label class="field-label" for="exFile" data-i18n="billPhotoUploadLabel">Upload Bill Photo (Optional)</label>
-                  <input id="exFile" type="file" accept="image/*,.pdf" />
-                </div>
-                <div>
-                  <label class="field-label" for="exBillUrl" data-i18n="billUrlLabel">Or Bill Photo URL</label>
-                  <input id="exBillUrl" type="url" placeholder="https://..." />
-                </div>
+                <label class="field-label" for="exDate" data-i18n="dateLabel">Date</label>
+                <input id="exDate" type="date" required />
               </div>
               <button type="submit" class="btn btn-primary btn-block" data-i18n="logExpenseBtn">
                 Save Expense &amp; Update Balance

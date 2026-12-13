@@ -88,13 +88,14 @@ const I18N = {
     eventLocLabel: "Location",
     eventDescLabel: "Details",
     postEventBtn: "Post Schedule",
-    r1PassBillTitle: "🧾 Pass Expense Bill to Accounts",
-    whereItWentLabel: "Where it went (Vendor / Item)",
-    amountLabel: "How much (₹)",
+    r1PassBillTitle: "🧾 Add Temple Expense",
+    r1ExpensesListTitle: "📋 Recorded Temple Expenses",
+    whereItWentLabel: "Work / Reason (ఏ పని)",
+    amountLabel: "Amount (ఖర్చు మొత్తం ₹)",
     whyLabel: "Why (Purpose)",
     billPhotoUploadLabel: "Upload Bill Photo (Optional)",
     billUrlLabel: "Or Bill Photo URL",
-    passBillBtn: "Submit Bill",
+    passBillBtn: "Save Expense & Update Balance",
   },
   te: {
     adminTitle: "మన గుడి — నిర్వాహకులు",
@@ -160,13 +161,14 @@ const I18N = {
     eventLocLabel: "ప్రదేశం",
     eventDescLabel: "వివరాలు",
     postEventBtn: "కార్యక్రమం పోస్ట్ చేయండి",
-    r1PassBillTitle: "🧾 ఖర్చు బిల్లు అకౌంట్స్‌కు పంపండి",
-    whereItWentLabel: "ఎక్కడికి వెళ్ళింది (షాపు / వస్తువు)",
-    amountLabel: "ఎంత మొత్తం (₹)",
-    whyLabel: "ఎందుకు (కారణం)",
+    r1PassBillTitle: "🧾 ఆలయ ఖర్చు నమోదు చేయండి",
+    r1ExpensesListTitle: "📋 నమోదైన ఆలయ ఖర్చులు",
+    whereItWentLabel: "ఏ పని కోసం (Work / Reason)",
+    amountLabel: "ఖర్చు మొత్తం (₹)",
+    whyLabel: "వివరాలు (కారణం)",
     billPhotoUploadLabel: "బిల్లు ఫోటో అప్‌లోడ్",
     billUrlLabel: "లేదా బిల్లు ఫోటో URL",
-    passBillBtn: "బిల్లు పంపండి",
+    passBillBtn: "ఖర్చు సేవ్ చేసి నిల్వ అప్‌డేట్ చేయండి",
   },
 };
 
@@ -180,6 +182,7 @@ const state = {
   devoteeSearchQuery: "",
   dashboard: null,
   payments: [],
+  expenses: [],
   events: [],
   newlyPublishedEvent: null,
   dialerStatus: null,
@@ -279,10 +282,11 @@ function updateGateUI() {
 async function loadAllData() {
   if (!state.unlocked) return;
   try {
-    const [dash, housesRes, payRes, dialerRes, upiCfg, evRes] = await Promise.all([
+    const [dash, housesRes, payRes, expRes, dialerRes, upiCfg, evRes] = await Promise.all([
       apiFetch("/api/dashboard?role=role1"),
       apiFetch("/api/houses"),
       apiFetch("/api/payments?limit=50"),
+      apiFetch("/api/expenses").catch(() => ({ expenses: [] })),
       apiFetch("/api/auto-dialer/status"),
       apiFetch("/api/upi-config").catch(() => null),
       apiFetch("/api/events").catch(() => ({ events: [] })),
@@ -290,6 +294,7 @@ async function loadAllData() {
     state.dashboard = dash;
     state.houses = housesRes.houses || [];
     state.payments = payRes.payments || [];
+    state.expenses = (expRes && expRes.expenses) || [];
     state.dialerStatus = dialerRes || null;
     state.events = (evRes && evRes.events) || [];
 
@@ -304,6 +309,7 @@ async function loadAllData() {
     state.dashboard = { total_balance: 0, total_collected: 0, total_expenses: 0, total_houses: 0, houses_paid: 0, houses_pending: 0 };
     state.houses = [];
     state.payments = [];
+    state.expenses = [];
     state.events = [];
     state.dialerStatus = null;
     showToast(`Database unavailable: ${err.message}`);
@@ -314,6 +320,7 @@ async function loadAllData() {
   renderHouses();
   renderAutoDialerQueue();
   renderPayments();
+  renderExpenses();
   renderEventsSmsList();
   renderNewEventSmsBanner();
   renderDevoteesDirectory();
@@ -667,6 +674,36 @@ function renderHouses() {
       showToast(`${house.house_code} selected`);
     });
   });
+}
+
+function renderExpenses() {
+  const el = $("r1ExpensesList");
+  if (!el) return;
+  if (!state.expenses.length) {
+    el.innerHTML = `<p style="color:var(--muted);margin:0;">${
+      state.lang === "te" ? "ఇంకా ఖర్చులు నమోదు కాలేదు." : "No expenses recorded yet."
+    }</p>`;
+    return;
+  }
+  el.innerHTML = state.expenses
+    .map((e) => {
+      const where = state.lang === "te" ? e.where_it_went_te || e.where_it_went : e.where_it_went;
+      const why = state.lang === "te" ? e.why_te || e.why : e.why;
+      const desc = why && why !== where ? `<div style="font-size:0.86rem;color:var(--muted);">${why}</div>` : "";
+      return `
+        <div class="list-card">
+          <div class="list-card-top">
+            <div>
+              <strong>${where}</strong>
+              ${desc}
+              <div style="font-size:0.82rem;color:var(--primary-dark);font-weight:700;margin-top:2px;">🕒 ${formatDateTime(e.created_at)}</div>
+            </div>
+            <span class="amount-tag" style="color:#b91c1c;">-${formatINR(e.amount)}</span>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
 }
 
 function renderPayments() {
@@ -1199,25 +1236,28 @@ function initHandlers() {
 
   $("passBillForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const workReason = $("pBillWhere").value.trim();
+    const amount = Number($("pBillAmount").value);
+    if (!workReason || !amount || amount < 1) {
+      showToast(state.lang === "te" ? "ఏ పని మరియు ఖర్చు మొత్తం నమోదు చేయండి" : "Please enter work/reason and valid amount");
+      return;
+    }
     try {
-      let billUrl = $("pBillUrl").value.trim();
-      const uploaded = await uploadOptionalBill($("pBillFile"));
-      if (uploaded) billUrl = uploaded;
       await apiFetch("/api/expenses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          where_it_went: $("pBillWhere").value,
-          amount: Number($("pBillAmount").value),
-          why: $("pBillWhy").value,
+          where_it_went: workReason,
+          amount,
+          why: workReason,
           source: "cash",
-          bill_url: billUrl,
-          status: "pending_review",
+          status: "logged",
           submitted_by: "Temple Organizer",
+          logged_by: "Temple Organizer",
         }),
       });
       e.target.reset();
-      showToast(state.lang === "te" ? "బిల్లు అకౌంట్స్‌కు పంపబడింది!" : "Bill passed to Accounts!");
+      showToast(state.lang === "te" ? "ఖర్చు నమోదైంది! నిల్వ అప్‌డేట్ అయింది." : "Expense added & balance updated!");
       await loadAllData();
     } catch (err) {
       showToast(err.message);

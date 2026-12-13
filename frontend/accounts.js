@@ -226,63 +226,11 @@ function resolveBillUrl(url) {
 }
 
 function renderExpenses() {
-  const pending = state.expenses.filter((e) => e.status === "pending_review");
   const logged = state.expenses.filter((e) => e.status === "logged");
-
-  $("pendingBillsBadge").textContent = pending.length;
-  const pendingEl = $("pendingBillsList");
-  if (!pending.length) {
-    pendingEl.innerHTML = `<p style="color:var(--muted);margin:0;">${
-      state.lang === "te" ? "పెండింగ్ బిల్లులు లేవు." : "No pending bills from organizer."
-    }</p>`;
-  } else {
-    pendingEl.innerHTML = pending
-      .map((e) => {
-        const billHref = resolveBillUrl(e.bill_url);
-        return `
-          <div class="list-card">
-            <div class="list-card-top">
-              <div>
-                <strong>${state.lang === "te" ? e.where_it_went_te || e.where_it_went : e.where_it_went}</strong>
-                <div style="font-size:0.9rem;color:var(--muted);">${state.lang === "te" ? e.why_te || e.why : e.why}</div>
-                ${billHref ? `<a href="${billHref}" target="_blank" style="font-size:0.85rem;">📎 View Bill</a>` : ""}
-              </div>
-              <span class="amount-tag">${formatINR(e.amount)}</span>
-            </div>
-            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary btn-sm approve-bill-btn" data-id="${e.id}" data-source="cash">
-                ${state.lang === "te" ? "నగదు నుండి ఆమోదించండి" : "Approve (From Cash)"}
-              </button>
-              <button type="button" class="btn btn-accent btn-sm approve-bill-btn" data-id="${e.id}" data-source="bank">
-                ${state.lang === "te" ? "బ్యాంక్ నుండి ఆమోదించండి" : "Approve (From Bank)"}
-              </button>
-            </div>
-          </div>
-        `;
-      })
-      .join("");
-
-    pendingEl.querySelectorAll(".approve-bill-btn").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        try {
-          await apiFetch(`/api/expenses/${btn.dataset.id}/approve`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ source: btn.dataset.source, logged_by: "Account Writer" }),
-          });
-          showToast(state.lang === "te" ? "బిల్లు ఆమోదించబడింది!" : "Bill approved and logged!");
-          await loadAllData();
-        } catch (err) {
-          showToast(err.message);
-        }
-      });
-    });
-  }
-
   const sum = state.expenseSummary || {};
-  $("r2CashSpent").textContent = formatINR(sum.cash_total || 0);
-  $("r2BankSpent").textContent = formatINR(sum.bank_total || 0);
-  $("r2LoggedCount").textContent = sum.logged_count || logged.length;
+  if ($("r2CashSpent")) $("r2CashSpent").textContent = formatINR(sum.cash_total || 0);
+  if ($("r2BankSpent")) $("r2BankSpent").textContent = formatINR(sum.bank_total || 0);
+  if ($("r2LoggedCount")) $("r2LoggedCount").textContent = sum.logged_count || logged.length;
 }
 
 function renderFullLedger() {
@@ -303,7 +251,7 @@ function renderFullLedger() {
     .map((e) => ({
       type: "expense",
       title: state.lang === "te" ? e.where_it_went_te || e.where_it_went : e.where_it_went,
-      subtitle: `${e.source === "bank" ? "BANK (UPI)" : "CASH"} • ${state.lang === "te" ? e.why_te || e.why : e.why}`,
+      subtitle: `${state.lang === "te" ? e.why_te || e.why : e.why}`,
       amount: Number(e.amount || 0),
       created_at: e.created_at || "",
       bill_url: resolveBillUrl(e.bill_url),
@@ -434,19 +382,21 @@ function initHandlers() {
     e.preventDefault();
     const dateVal = $("exDate").value || todayStr;
     const monthKey = dateVal.slice(0, 7);
+    const workReason = $("exWhere").value.trim();
+    const amount = Number($("exAmount").value);
+    if (!workReason || !amount || amount < 1) {
+      showToast(state.lang === "te" ? "ఏ పని మరియు ఖర్చు మొత్తం నమోదు చేయండి" : "Please enter work/reason and valid amount");
+      return;
+    }
     try {
-      let billUrl = $("exBillUrl").value.trim();
-      const uploaded = await uploadOptionalBill($("exFile"));
-      if (uploaded) billUrl = uploaded;
       await apiFetch("/api/expenses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          where_it_went: $("exWhere").value,
-          amount: Number($("exAmount").value),
-          why: $("exWhy").value,
-          source: $("exSource").value,
-          bill_url: billUrl,
+          where_it_went: workReason,
+          amount,
+          why: workReason,
+          source: "cash",
           month_key: monthKey,
           status: "logged",
           logged_by: "Account Writer",

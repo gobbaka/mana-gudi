@@ -34,6 +34,8 @@ const I18N = {
     unlockBtn: "Unlock Organizer View",
     totalHousesLabel: "Total Houses",
     totalCollectedLabel: "Total Collected",
+    totalExpensesLabel: "Total Expenses",
+    netBalanceLabel: "Net Balance",
     tabContributions: "చందాలు & SMS",
     tabEvents: "ఈవెంట్స్",
     tabQr: "QR & గ్యాలరీ",
@@ -104,6 +106,8 @@ const I18N = {
     unlockBtn: "అన్‌లాక్ చేయండి",
     totalHousesLabel: "మొత్తం ఇళ్లు",
     totalCollectedLabel: "మొత్తం వసూళ్లు",
+    totalExpensesLabel: "మొత్తం ఖర్చు",
+    netBalanceLabel: "నిల్వ / Balance",
     tabContributions: "చందాలు & SMS",
     tabEvents: "ఈవెంట్స్",
     tabQr: "QR & గ్యాలరీ",
@@ -192,7 +196,7 @@ function showToast(msg) {
 }
 
 async function apiFetch(path, options = {}) {
-  const res = await fetch(`${API_BASE}${path}`, options);
+  const res = await fetch(`${API_BASE}${path}`, { cache: "no-store", ...options });
   if (!res.ok) {
     let errText = `Error ${res.status}`;
     try {
@@ -297,7 +301,7 @@ async function loadAllData() {
       renderUpiConfigAdmin(upiCfg);
     }
   } catch (err) {
-    state.dashboard = { total_balance: 0, total_collected: 0, total_houses: 0, houses_pending: 0 };
+    state.dashboard = { total_balance: 0, total_collected: 0, total_expenses: 0, total_houses: 0, houses_paid: 0, houses_pending: 0 };
     state.houses = [];
     state.payments = [];
     state.events = [];
@@ -334,9 +338,14 @@ function renderUpiConfigAdmin(cfg) {
 function renderDashboard() {
   const d = state.dashboard;
   if (!d) return;
-  $("totalBalance").textContent = formatINR(d.total_collected !== undefined ? d.total_collected : d.total_balance);
+  if ($("r1TotalCollected")) $("r1TotalCollected").textContent = formatINR(d.total_collected);
+  if ($("r1TotalExpenses")) $("r1TotalExpenses").textContent = formatINR(d.total_expenses);
+  $("totalBalance").textContent = formatINR(d.total_balance);
   if ($("totalHousesCount")) {
     $("totalHousesCount").textContent = d.total_houses ?? state.houses.length;
+  }
+  if ($("housesPaidCount")) {
+    $("housesPaidCount").textContent = d.houses_paid || 0;
   }
   $("housesPendingCount").textContent = d.houses_pending || 0;
 }

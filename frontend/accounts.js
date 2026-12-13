@@ -124,7 +124,7 @@ function showToast(msg) {
 }
 
 async function apiFetch(path, options = {}) {
-  const res = await fetch(`${API_BASE}${path}`, options);
+  const res = await fetch(`${API_BASE}${path}`, { cache: "no-store", ...options });
   if (!res.ok) {
     let errText = `Error ${res.status}`;
     try {

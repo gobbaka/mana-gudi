@@ -164,7 +164,7 @@
               </div>
 
               <div style="max-width:340px;margin:0 auto 12px;">
-                <input id="pubUpiRef" type="text" placeholder="Optional UPI Ref / UTR (e.g. 43219876)" />
+                <input id="pubUpiRef" type="text" maxlength="16" placeholder="Optional: Last 4 digits of UPI Ref / UTR" />
               </div>
 
               <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;max-width:420px;margin:0 auto;">
@@ -178,12 +178,12 @@
                   📱 Pay with PhonePe / UPI App
                 </a>
                 <button type="button" id="pubPayUpiBtn" class="btn btn-primary" style="flex:1;min-width:190px;" data-i18n="payUpiBtn">
-                  📲 Confirm UPI Payment
+                  ✅ I Have Paid / చెల్లించాను
                 </button>
               </div>
 
               <div id="upiReturnBanner" class="hidden" style="margin-top:10px;padding:8px 12px;border-radius:10px;background:#fff;border:1px solid #d97706;font-size:0.88rem;font-weight:700;color:var(--primary-dark);">
-                <span data-i18n="upiReturnPrompt">Completed payment in your UPI app? Tap "Confirm UPI Payment" above to generate your Seva Receipt.</span>
+                <span data-i18n="upiReturnPrompt">Completed payment in your UPI app? Tap "I Have Paid" above to submit for committee verification.</span>
               </div>
             </div>
 

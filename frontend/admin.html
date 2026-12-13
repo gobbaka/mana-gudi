@@ -111,6 +111,15 @@
 
         <!-- ==================== TAB 1: చందాలు & SMS (CONTRIBUTIONS) ==================== -->
         <section id="tab-contributions" class="admin-tab-panel" style="display:flex;flex-direction:column;gap:16px;">
+          <!-- Pending UPI Confirmations (Approve / Reject) -->
+          <div class="card">
+            <h2 class="card-title">
+              <span data-i18n="pendingUpiTitle">⏳ Pending UPI Confirmations</span>
+              <span class="badge badge-pending" id="r1PendingUpiBadge">0</span>
+            </h2>
+            <div id="r1PendingUpiList" class="item-list"></div>
+          </div>
+
           <!-- Record Offline Cash Payment (₹50 Min, No Advance) -->
           <div class="card">
             <h2 class="card-title">

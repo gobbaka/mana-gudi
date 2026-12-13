@@ -43,6 +43,7 @@ const I18N = {
     cashSpentLabel: "Spent from Cash",
     bankSpentLabel: "Spent from Bank",
     entriesCountLabel: "Total Logged Expense Bills",
+    r2PendingUpiTitle: "⏳ Pending UPI Confirmations",
     r2PendingBillsTitle: "📥 Bills Passed by Organizer",
     r2LogExpenseTitle: "📒 Record Temple Expense",
     whereItWentLabel: "Title / Category (Where it went)",
@@ -82,6 +83,7 @@ const I18N = {
     cashSpentLabel: "నగదు నుండి ఖర్చు",
     bankSpentLabel: "బ్యాంక్ నుండి ఖర్చు",
     entriesCountLabel: "నమోదైన ఖర్చు బిల్లులు",
+    r2PendingUpiTitle: "⏳ పెండింగ్ UPI ధృవీకరణలు",
     r2PendingBillsTitle: "📥 నిర్వాహకులు పంపిన బిల్లులు",
     r2LogExpenseTitle: "📒 ఆలయ ఖర్చు నమోదు చేయండి",
     whereItWentLabel: "విభాగం / ఎక్కడికి వెళ్ళింది",
@@ -207,6 +209,7 @@ async function loadAllData() {
 
   renderDashboard();
   renderExpenses();
+  renderPendingUpiConfirmations();
   renderFullLedger();
 }
 
@@ -233,11 +236,51 @@ function renderExpenses() {
   if ($("r2LoggedCount")) $("r2LoggedCount").textContent = sum.logged_count || logged.length;
 }
 
+function renderPendingUpiConfirmations() {
+  const el = $("r2PendingUpiList");
+  const badge = $("r2PendingUpiBadge");
+  if (!el) return;
+  const pending = (state.payments || []).filter((p) => p.status === "verification_pending");
+  if (badge) badge.textContent = pending.length;
+  if (!pending.length) {
+    el.innerHTML = `<p style="color:var(--muted);margin:0;">${
+      state.lang === "te" ? "ధృవీకరణ కోసం పెండింగ్ UPI చెల్లింపులు లేవు." : "No pending UPI confirmations."
+    }</p>`;
+    return;
+  }
+  const approveLabel = state.lang === "te" ? "✓ ఆమోదించు" : "✓ Approve";
+  const rejectLabel = state.lang === "te" ? "✕ తిరస్కరించు" : "✕ Reject";
+  el.innerHTML = pending
+    .map((p) => {
+      const name = state.lang === "te" ? p.resident_name_te || p.resident_name : p.resident_name;
+      const utrHtml = p.upi_ref ? `<div style="font-size:0.84rem;color:var(--primary-dark);font-weight:700;">UTR / Ref: ${p.upi_ref}</div>` : "";
+      return `
+        <div class="list-card" style="border-color:#f59e0b;background:#fffbeb;">
+          <div class="list-card-top">
+            <div>
+              <strong>${p.house_code} — ${name}</strong>
+              ${utrHtml}
+              <div style="font-size:0.82rem;color:var(--muted);margin-top:2px;">🕒 ${formatDateTime(p.created_at)}</div>
+            </div>
+            <span class="amount-tag" style="color:#b45309;">${formatINR(p.amount)}</span>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm approve-upi-btn" data-id="${p.id}" style="flex:1;min-height:38px;">${approveLabel}</button>
+            <button type="button" class="btn btn-outline btn-sm reject-upi-btn" data-id="${p.id}" style="flex:1;min-height:38px;border-color:#fca5a5;color:#b91c1c;">${rejectLabel}</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
 function renderFullLedger() {
   const el = $("fullLedgerList");
   if (!el) return;
 
-  const incomeItems = state.payments.map((p) => ({
+  const incomeItems = state.payments
+    .filter((p) => !p.status || p.status === "paid")
+    .map((p) => ({
     type: "income",
     title: `${p.house_code || ""} — ${state.lang === "te" ? p.resident_name_te || p.resident_name : p.resident_name || "Devotee"}`,
     subtitle: `${p.payment_mode === "upi" ? "ONLINE (UPI)" : (p.payment_mode || "cash").toUpperCase()} • ${p.notes || ""}`,
@@ -416,6 +459,32 @@ function initHandlers() {
       showToast(err.message);
     }
   });
+
+  if ($("r2PendingUpiList")) {
+    $("r2PendingUpiList").addEventListener("click", async (e) => {
+      if (!state.unlocked) return;
+      const appBtn = e.target.closest(".approve-upi-btn");
+      const rejBtn = e.target.closest(".reject-upi-btn");
+      const btn = appBtn || rejBtn;
+      if (!btn) return;
+      const id = btn.getAttribute("data-id");
+      if (!id) return;
+      try {
+        btn.disabled = true;
+        if (appBtn) {
+          await apiFetch(`/api/payments/${encodeURIComponent(id)}/approve`, { method: "PATCH" });
+          showToast(state.lang === "te" ? "UPI చెల్లింపు ఆమోదించబడింది!" : "UPI payment approved & added to balance!");
+        } else {
+          await apiFetch(`/api/payments/${encodeURIComponent(id)}/reject`, { method: "PATCH" });
+          showToast(state.lang === "te" ? "చెల్లింపు తిరస్కరించబడింది." : "UPI payment rejected. House marked pending.");
+        }
+        await loadAllData();
+      } catch (err) {
+        btn.disabled = false;
+        showToast(err.message);
+      }
+    });
+  }
 
   $("ledgerSearchInput").addEventListener("input", (e) => {
     state.ledgerSearch = e.target.value;

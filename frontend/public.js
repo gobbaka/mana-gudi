@@ -51,8 +51,8 @@ const I18N = {
     scanAnyUpiLabel: "Scan with PhonePe, GPay, Paytm or any UPI app",
     amountMin50Label: "Contribution Amount (₹50 Min)",
     payPhonePeBtn: "📱 Pay with PhonePe / UPI App",
-    payUpiBtn: "📲 Confirm UPI Payment",
-    upiReturnPrompt: "Completed payment in your UPI app? Tap \"Confirm UPI Payment\" above to generate your Seva Receipt.",
+    payUpiBtn: "✅ I Have Paid",
+    upiReturnPrompt: "Completed payment in your UPI app? Tap \"I Have Paid\" above to submit for committee verification.",
     sevaReceiptTitle: "🪔 Seva Receipt (సేవా రసీదు)",
     receiptHouseLabel: "House & Devotee",
     receiptAmountLabel: "Contribution",
@@ -88,8 +88,8 @@ const I18N = {
     scanAnyUpiLabel: "PhonePe, GPay, Paytm లేదా ఏదైనా UPI యాప్‌తో స్కాన్ చేయండి",
     amountMin50Label: "విరాళం మొత్తం (కనీసం ₹50)",
     payPhonePeBtn: "📱 PhonePe / UPI యాప్‌తో చెల్లించండి",
-    payUpiBtn: "📲 UPI చెల్లింపు నిర్ధారించండి",
-    upiReturnPrompt: "UPI యాప్‌లో చెల్లింపు పూర్తయిందా? సేవా రసీదు కోసం పై \"UPI చెల్లింపు నిర్ధారించండి\" నొక్కండి.",
+    payUpiBtn: "✅ చెల్లించాను (I Have Paid)",
+    upiReturnPrompt: "UPI యాప్‌లో చెల్లింపు పూర్తయిందా? కమిటీ ధృవీకరణ కోసం పై \"చెల్లించాను\" నొక్కండి.",
     sevaReceiptTitle: "🪔 సేవా రసీదు (Seva Receipt)",
     receiptHouseLabel: "ఇల్లు & భక్తులు",
     receiptAmountLabel: "విరాళం",
@@ -280,14 +280,25 @@ function renderMyHouse() {
   $("myHousePhone").textContent = `📞 ${h.phone || ""}`;
 
   const isPaid = h.status === "paid" || h.status === "advance";
-  $("myHouseStatusText").textContent =
-    state.lang === "te" ? (isPaid ? "చెల్లించారు" : "బాకీ") : isPaid ? "PAID" : "PENDING";
-  $("myHouseStatusText").style.color = isPaid ? "var(--paid-text)" : "var(--pend-text)";
-
-  if (h.last_paid_amount > 0) {
-    $("myHouseMeta").textContent = `${formatINR(h.last_paid_amount)} (${(h.last_payment_mode || "").toUpperCase()}) • ${formatDateTime(h.last_paid_at)}`;
+  const isVerifyPending = h.status === "verification_pending";
+  if (isVerifyPending) {
+    $("myHouseStatusText").innerHTML = `<span class="badge" style="background:#fef3c7;color:#b45309;border:1px solid #f59e0b;padding:4px 10px;font-size:0.84rem;">⏳ ${
+      state.lang === "te" ? "కమిటీ ధృవీకరణలో ఉంది" : "Verification Pending"
+    }</span>`;
+    $("myHouseMeta").textContent =
+      state.lang === "te"
+        ? `${formatINR(h.last_paid_amount || 50)} సమర్పించబడింది • కమిటీ ఆమోదం పెండింగ్`
+        : `${formatINR(h.last_paid_amount || 50)} submitted • Awaiting committee approval`;
   } else {
-    $("myHouseMeta").textContent = state.lang === "te" ? "కనీసం ₹50 విరాళం పెండింగ్ ఉంది" : "Pending (₹50 minimum contribution)";
+    $("myHouseStatusText").textContent =
+      state.lang === "te" ? (isPaid ? "చెల్లించారు" : "బాకీ") : isPaid ? "PAID" : "PENDING";
+    $("myHouseStatusText").style.color = isPaid ? "var(--paid-text)" : "var(--pend-text)";
+
+    if (isPaid && h.last_paid_amount > 0) {
+      $("myHouseMeta").textContent = `${formatINR(h.last_paid_amount)} (${(h.last_payment_mode || "").toUpperCase()}) • ${formatDateTime(h.last_paid_at)}`;
+    } else {
+      $("myHouseMeta").textContent = state.lang === "te" ? "కనీసం ₹50 విరాళం పెండింగ్ ఉంది" : "Pending (₹50 minimum contribution)";
+    }
   }
 }
 
@@ -348,11 +359,21 @@ function renderMyPayments() {
     return;
   }
   el.innerHTML = state.myPayments
-    .map(
-      (p) => `
+    .map((p) => {
+      const st = p.status || "paid";
+      const stBadge =
+        st === "verification_pending"
+          ? `<span class="badge" style="background:#fef3c7;color:#b45309;border:1px solid #f59e0b;">⏳ ${
+              state.lang === "te" ? "ధృవీకరణలో ఉంది" : "Verification Pending"
+            }</span>`
+          : st === "rejected"
+          ? `<span class="badge badge-pending">✕ ${state.lang === "te" ? "తిరస్కరించబడింది" : "Rejected"}</span>`
+          : `<span class="badge badge-paid">✓ ${state.lang === "te" ? "ధృవీకరించబడింది" : "Approved"}</span>`;
+      return `
       <div class="list-card">
         <div class="list-card-top">
           <div>
+            <div style="margin-bottom:4px;">${stBadge}</div>
             <strong>${p.house_code || state.devotee.house_code} — ${(p.payment_mode || "upi").toUpperCase()}</strong>
             <div style="font-size:0.86rem;color:var(--muted);">${p.notes || ""}</div>
             <div style="font-size:0.82rem;color:var(--primary-dark);font-weight:700;margin-top:2px;">🕒 ${formatDateTime(p.created_at)}</div>
@@ -360,8 +381,8 @@ function renderMyPayments() {
           <span class="amount-tag">+${formatINR(p.amount)}</span>
         </div>
       </div>
-    `
-    )
+    `;
+    })
     .join("");
 }
 
@@ -536,13 +557,25 @@ function initHandlers() {
           payment_mode: "upi",
           collected_by: "Self (UPI)",
           upi_ref: upiRef,
+          status: "verification_pending",
         }),
       });
       $("pubUpiRef").value = "";
       state.launchedUpiApp = false;
       if ($("upiReturnBanner")) $("upiReturnBanner").classList.add("hidden");
-      showSevaReceipt(payRes.payment || { amount, payment_mode: "upi", created_at: nowIso, notes: upiRef });
-      showToast(state.lang === "te" ? "UPI చెల్లింపు విజయవంతమైంది!" : "UPI payment recorded & balance updated!");
+      showSevaReceipt(
+        payRes.payment || {
+          amount,
+          payment_mode: "upi",
+          created_at: nowIso,
+          notes: upiRef ? `UTR: ${upiRef} • Verification Pending` : "Verification Pending",
+        }
+      );
+      showToast(
+        state.lang === "te"
+          ? "సమర్పించబడింది! కమిటీ ధృవీకరణ తర్వాత నిల్వకు కలుపుతారు."
+          : "Submitted! Verification Pending by committee."
+      );
       await loadDevoteeDashboard();
     } catch (err) {
       showToast(`Payment failed: ${err.message}`);

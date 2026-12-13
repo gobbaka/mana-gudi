@@ -75,6 +75,7 @@ class PaymentCreate(BaseModel):
     collected_by: str = "Temple Organizer"
     notes: str = ""
     upi_ref: str = ""
+    status: Optional[Literal["paid", "verification_pending"]] = None
 
 
 class DevoteeLoginRequest(BaseModel):
@@ -274,10 +275,10 @@ def get_dashboard(role: Optional[str] = Query(default="role1")):
     conn = get_conn()
     try:
         cash_in = conn.execute(
-            "SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE payment_mode = 'cash'"
+            "SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE payment_mode = 'cash' AND (status = 'paid' OR status IS NULL)"
         ).fetchone()["total"]
         bank_in = conn.execute(
-            "SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE payment_mode = 'upi'"
+            "SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE payment_mode = 'upi' AND (status = 'paid' OR status IS NULL)"
         ).fetchone()["total"]
         cash_out = conn.execute(
             "SELECT COALESCE(SUM(amount), 0) AS total FROM expenses WHERE status = 'logged' AND source = 'cash'"
@@ -419,20 +420,28 @@ def update_house(house_number: int, payload: HouseUpdate):
 # ---------- Payments Routes ----------
 
 @app.get("/api/payments")
-def list_payments(house_number: Optional[int] = Query(default=None), limit: int = 50):
+def list_payments(
+    house_number: Optional[int] = Query(default=None),
+    status: Optional[str] = Query(default=None),
+    limit: int = 50,
+):
     init_db()
     conn = get_conn()
     try:
+        clauses = []
+        params: list = []
         if house_number:
-            rows = conn.execute(
-                "SELECT * FROM payments WHERE house_number = ? ORDER BY created_at DESC LIMIT ?",
-                (house_number, limit),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT * FROM payments ORDER BY created_at DESC LIMIT ?",
-                (limit,),
-            ).fetchall()
+            clauses.append("house_number = ?")
+            params.append(house_number)
+        if status:
+            clauses.append("status = ?")
+            params.append(status)
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.append(limit)
+        rows = conn.execute(
+            f"SELECT * FROM payments {where_sql} ORDER BY created_at DESC LIMIT ?",
+            params,
+        ).fetchall()
         return {"payments": [row_to_dict(r) for r in rows]}
     finally:
         conn.close()
@@ -454,16 +463,20 @@ def create_payment(payload: PaymentCreate):
         amount = payload.amount
         now = _now_iso()
         current_month = datetime.now(timezone.utc).strftime("%Y-%m")
+        upi_ref_clean = payload.upi_ref.strip()
         notes = payload.notes.strip() or f"Temple Contribution (₹{amount})"
-        if payload.upi_ref:
-            notes = f"{notes} (UPI Ref: {payload.upi_ref})"
+        if upi_ref_clean:
+            notes = f"{notes} (UTR: {upi_ref_clean})"
+
+        # Role 3 self-submitted UPI confirmations default to verification_pending
+        pay_status = payload.status or ("verification_pending" if payload.payment_mode == "upi" else "paid")
 
         cur = conn.execute(
             """
             INSERT INTO payments (
                 house_number, house_code, resident_name, resident_name_te,
-                amount, payment_mode, collected_by, month_label, notes, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                amount, payment_mode, collected_by, month_label, notes, upi_ref, status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 house["house_number"],
@@ -475,9 +488,58 @@ def create_payment(payload: PaymentCreate):
                 payload.collected_by,
                 current_month,
                 notes,
+                upi_ref_clean,
+                pay_status,
                 now,
             ),
         )
+        if pay_status == "paid":
+            conn.execute(
+                """
+                UPDATE houses SET
+                    status = 'paid',
+                    paid_until = ?,
+                    last_paid_amount = ?,
+                    last_payment_mode = ?,
+                    last_paid_at = ?,
+                    updated_at = ?
+                WHERE house_number = ?
+                """,
+                (current_month, amount, payload.payment_mode, now, now, payload.house_number),
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE houses SET
+                    status = 'verification_pending',
+                    last_paid_amount = ?,
+                    last_payment_mode = ?,
+                    last_paid_at = ?,
+                    updated_at = ?
+                WHERE house_number = ? AND status != 'paid'
+                """,
+                (amount, payload.payment_mode, now, now, payload.house_number),
+            )
+        conn.commit()
+
+        payment_row = conn.execute("SELECT * FROM payments WHERE id = ?", (cur.lastrowid,)).fetchone()
+        updated_house = conn.execute("SELECT * FROM houses WHERE house_number = ?", (payload.house_number,)).fetchone()
+        return {
+            "message": "Verification pending" if pay_status == "verification_pending" else "Payment recorded successfully",
+            "payment": row_to_dict(payment_row),
+            "house": row_to_dict(updated_house),
+        }
+    finally:
+        conn.close()
+
+
+def _recompute_house_from_paid_payments(conn: sqlite3.Connection, house_number: int) -> None:
+    latest_paid = conn.execute(
+        "SELECT * FROM payments WHERE house_number = ? AND (status = 'paid' OR status IS NULL) ORDER BY created_at DESC LIMIT 1",
+        (house_number,),
+    ).fetchone()
+    now = _now_iso()
+    if latest_paid:
         conn.execute(
             """
             UPDATE houses SET
@@ -489,15 +551,93 @@ def create_payment(payload: PaymentCreate):
                 updated_at = ?
             WHERE house_number = ?
             """,
-            (current_month, amount, payload.payment_mode, now, now, payload.house_number),
+            (
+                latest_paid["month_label"] or "",
+                latest_paid["amount"],
+                latest_paid["payment_mode"],
+                latest_paid["created_at"],
+                now,
+                house_number,
+            ),
+        )
+    else:
+        conn.execute(
+            """
+            UPDATE houses SET
+                status = 'pending',
+                paid_until = '',
+                last_paid_amount = 0,
+                last_payment_mode = '',
+                last_paid_at = NULL,
+                updated_at = ?
+            WHERE house_number = ?
+            """,
+            (now, house_number),
+        )
+
+
+@app.patch("/api/payments/{payment_id}/approve")
+def approve_payment(payment_id: str):
+    init_db()
+    if not payment_id.isdigit():
+        raise HTTPException(status_code=400, detail="Invalid payment ID")
+    conn = get_conn()
+    try:
+        pay_row = conn.execute("SELECT * FROM payments WHERE id = ?", (int(payment_id),)).fetchone()
+        if not pay_row:
+            raise HTTPException(status_code=404, detail="Payment not found")
+        now = _now_iso()
+        conn.execute("UPDATE payments SET status = 'paid' WHERE id = ?", (int(payment_id),))
+        conn.execute(
+            """
+            UPDATE houses SET
+                status = 'paid',
+                paid_until = ?,
+                last_paid_amount = ?,
+                last_payment_mode = ?,
+                last_paid_at = ?,
+                updated_at = ?
+            WHERE house_number = ?
+            """,
+            (
+                pay_row["month_label"] or datetime.now(timezone.utc).strftime("%Y-%m"),
+                pay_row["amount"],
+                pay_row["payment_mode"],
+                pay_row["created_at"],
+                now,
+                pay_row["house_number"],
+            ),
         )
         conn.commit()
-
-        payment_row = conn.execute("SELECT * FROM payments WHERE id = ?", (cur.lastrowid,)).fetchone()
-        updated_house = conn.execute("SELECT * FROM houses WHERE house_number = ?", (payload.house_number,)).fetchone()
+        updated_pay = conn.execute("SELECT * FROM payments WHERE id = ?", (int(payment_id),)).fetchone()
+        updated_house = conn.execute("SELECT * FROM houses WHERE house_number = ?", (pay_row["house_number"],)).fetchone()
         return {
-            "message": "Payment recorded successfully",
-            "payment": row_to_dict(payment_row),
+            "message": "Payment approved",
+            "payment": row_to_dict(updated_pay),
+            "house": row_to_dict(updated_house),
+        }
+    finally:
+        conn.close()
+
+
+@app.patch("/api/payments/{payment_id}/reject")
+def reject_payment(payment_id: str):
+    init_db()
+    if not payment_id.isdigit():
+        raise HTTPException(status_code=400, detail="Invalid payment ID")
+    conn = get_conn()
+    try:
+        pay_row = conn.execute("SELECT * FROM payments WHERE id = ?", (int(payment_id),)).fetchone()
+        if not pay_row:
+            raise HTTPException(status_code=404, detail="Payment not found")
+        conn.execute("UPDATE payments SET status = 'rejected' WHERE id = ?", (int(payment_id),))
+        _recompute_house_from_paid_payments(conn, pay_row["house_number"])
+        conn.commit()
+        updated_pay = conn.execute("SELECT * FROM payments WHERE id = ?", (int(payment_id),)).fetchone()
+        updated_house = conn.execute("SELECT * FROM houses WHERE house_number = ?", (pay_row["house_number"],)).fetchone()
+        return {
+            "message": "Payment rejected",
+            "payment": row_to_dict(updated_pay),
             "house": row_to_dict(updated_house),
         }
     finally:
@@ -517,47 +657,7 @@ def delete_payment(payment_id: str):
         house_number = pay_row["house_number"]
 
         conn.execute("DELETE FROM payments WHERE id = ?", (int(payment_id),))
-
-        latest_remaining = conn.execute(
-            "SELECT * FROM payments WHERE house_number = ? ORDER BY created_at DESC LIMIT 1",
-            (house_number,),
-        ).fetchone()
-        now = _now_iso()
-        if latest_remaining:
-            conn.execute(
-                """
-                UPDATE houses SET
-                    status = 'paid',
-                    paid_until = ?,
-                    last_paid_amount = ?,
-                    last_payment_mode = ?,
-                    last_paid_at = ?,
-                    updated_at = ?
-                WHERE house_number = ?
-                """,
-                (
-                    latest_remaining["month_label"] or "",
-                    latest_remaining["amount"],
-                    latest_remaining["payment_mode"],
-                    latest_remaining["created_at"],
-                    now,
-                    house_number,
-                ),
-            )
-        else:
-            conn.execute(
-                """
-                UPDATE houses SET
-                    status = 'pending',
-                    paid_until = '',
-                    last_paid_amount = 0,
-                    last_payment_mode = '',
-                    last_paid_at = NULL,
-                    updated_at = ?
-                WHERE house_number = ?
-                """,
-                (now, house_number),
-            )
+        _recompute_house_from_paid_payments(conn, house_number)
 
         conn.commit()
         return {"message": "Payment deleted"}

@@ -79,6 +79,8 @@ def init_db() -> None:
                 collected_by TEXT,
                 month_label TEXT,
                 notes TEXT,
+                upi_ref TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'paid',
                 created_at TEXT NOT NULL
             );
 
@@ -192,6 +194,12 @@ def init_db() -> None:
                 """,
                 (_now_iso(),),
             )
+        # Safe schema migration for existing SQLite DBs missing payments.upi_ref or payments.status
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(payments)").fetchall()}
+        if "upi_ref" not in cols:
+            conn.execute("ALTER TABLE payments ADD COLUMN upi_ref TEXT NOT NULL DEFAULT ''")
+        if "status" not in cols:
+            conn.execute("ALTER TABLE payments ADD COLUMN status TEXT NOT NULL DEFAULT 'paid'")
         conn.commit()
     finally:
         conn.close()

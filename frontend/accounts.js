@@ -406,7 +406,7 @@ function exportLedgerCsv() {
     [
       i.type.toUpperCase(),
       i.title,
-      i.category,
+      i.type === "expense" ? i.category || "Uncategorized" : i.category || "",
       i.subtitle,
       i.type === "income" ? i.amount : -i.amount,
       i.created_at,

@@ -526,12 +526,14 @@ def get_dashboard(role: Optional[str] = Query(default="role1")):
             pending_bills = conn.execute(
                 "SELECT COUNT(*) AS cnt FROM expenses WHERE status = 'pending_review'"
             ).fetchone()["cnt"]
+            total_devotees = conn.execute("SELECT COUNT(*) AS cnt FROM devotees").fetchone()["cnt"]
             response.update({
                 "houses_paid": counts["paid"],
                 "houses_advance": counts["advance"],
                 "houses_pending": counts["pending"],
                 "houses_verifying": counts["verification_pending"],
                 "total_houses": sum(counts.values()),
+                "total_devotees": total_devotees,
                 "pending_bills_count": pending_bills,
             })
 

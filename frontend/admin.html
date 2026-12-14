@@ -415,6 +415,20 @@
             <input id="devoteeSearchInput" type="text" placeholder="Search by house #, name, or phone..." style="margin-bottom:12px;" />
             <div id="devoteesDirectoryList" class="item-list"></div>
           </div>
+
+          <!-- Collapsible Security Audit Logs -->
+          <details class="card" id="auditLogsDetails">
+            <summary style="cursor:pointer;font-weight:800;font-size:1.02rem;color:var(--primary);display:flex;justify-content:space-between;align-items:center;list-style:none;">
+              <span data-i18n="auditLogsTitle">🛡️ Security Audit Logs (ఆడిట్ లాగ్స్)</span>
+              <span style="font-size:0.82rem;color:var(--muted);">▼</span>
+            </summary>
+            <div style="margin-top:12px;">
+              <button type="button" id="refreshAuditLogsBtn" class="btn btn-outline btn-sm" style="margin-bottom:10px;" data-i18n="refreshAuditBtn">
+                🔄 Refresh Audit Logs
+              </button>
+              <div id="r1AuditLogsList" class="item-list"></div>
+            </div>
+          </details>
         </section>
       </div>
     </main>

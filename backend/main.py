@@ -234,6 +234,10 @@ def role_login(payload: RoleLoginRequest, request: Request):
     conn = get_conn()
     try:
         conn.execute(
+            "DELETE FROM role_sessions WHERE expires_at <= ? OR revoked = 1",
+            (now_dt.isoformat(),),
+        )
+        conn.execute(
             """
             INSERT INTO role_sessions (token, role, created_at, expires_at, revoked)
             VALUES (?, ?, ?, ?, 0)
@@ -257,6 +261,24 @@ def role_logout(x_role_token: Optional[str] = Header(default=None, alias="X-Role
         conn.execute("UPDATE role_sessions SET revoked = 1 WHERE token = ?", (x_role_token.strip(),))
         conn.commit()
         return {"message": "Logged out"}
+    finally:
+        conn.close()
+
+
+@app.get("/api/auth/me")
+def get_current_role_session(current_role: str = Depends(require_role("role1", "role2"))):
+    return {"role": current_role, "authenticated": True}
+
+
+@app.get("/api/audit-logs")
+def list_audit_logs(current_role: str = Depends(require_role("role1", "role2"))):
+    init_db()
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM audit_logs ORDER BY id DESC LIMIT 50"
+        ).fetchall()
+        return {"logs": [row_to_dict(r) for r in rows]}
     finally:
         conn.close()
 

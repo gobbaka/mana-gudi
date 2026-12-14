@@ -43,6 +43,8 @@ const I18N = {
     galleryCaptionLabel: "Caption (Optional)",
     addPhotoBtn: "+ Add Photo to Gallery",
     devoteeDirTitle: "👥 Registered Devotees & Houses Directory",
+    auditLogsTitle: "🛡️ Security Audit Logs (ఆడిట్ లాగ్స్)",
+    refreshAuditBtn: "🔄 Refresh Audit Logs",
     totalBalanceLabel: "Live Temple Balance (Bank + Cash)",
     housesPaidLabel: "Paid Houses",
     housesPendingLabel: "Pending Houses",
@@ -121,6 +123,8 @@ const I18N = {
     galleryCaptionLabel: "వివరణ (ఐచ్ఛికం)",
     addPhotoBtn: "+ గ్యాలరీకి ఫోటో జోడించండి",
     devoteeDirTitle: "👥 నమోదైన భక్తులు & ఇళ్ల జాబితా",
+    auditLogsTitle: "🛡️ సెక్యూరిటీ ఆడిట్ లాగ్స్ (Audit Logs)",
+    refreshAuditBtn: "🔄 ఆడిట్ లాగ్స్ రిఫ్రెష్ చేయండి",
     totalBalanceLabel: "ప్రస్తుత ఆలయ నిల్వ (బ్యాంక్ + నగదు)",
     housesPaidLabel: "చెల్లించిన ఇళ్లు",
     housesPendingLabel: "బాకీ ఉన్న ఇళ్లు",
@@ -192,6 +196,7 @@ const state = {
   payments: [],
   expenses: [],
   events: [],
+  auditLogs: [],
   newlyPublishedEvent: null,
   dialerStatus: null,
   gallery: JSON.parse(localStorage.getItem(GALLERY_STORAGE_KEY) || "[]"),
@@ -276,6 +281,7 @@ function applyLanguage() {
   renderEventsSmsList();
   renderNewEventSmsBanner();
   renderDevoteesDirectory();
+  renderAuditLogs();
   renderGallery();
 }
 
@@ -298,7 +304,7 @@ function updateGateUI() {
 async function loadAllData() {
   if (!state.unlocked) return;
   try {
-    const [dash, housesRes, payRes, expRes, dialerRes, upiCfg, evRes] = await Promise.all([
+    const [dash, housesRes, payRes, expRes, dialerRes, upiCfg, evRes, auditRes] = await Promise.all([
       apiFetch("/api/dashboard?role=role1"),
       apiFetch("/api/houses"),
       apiFetch("/api/payments?limit=50"),
@@ -306,6 +312,7 @@ async function loadAllData() {
       apiFetch("/api/auto-dialer/status"),
       apiFetch("/api/upi-config").catch(() => null),
       apiFetch("/api/events").catch(() => ({ events: [] })),
+      apiFetch("/api/audit-logs").catch(() => ({ logs: [] })),
     ]);
     state.dashboard = dash;
     state.houses = housesRes.houses || [];
@@ -313,6 +320,7 @@ async function loadAllData() {
     state.expenses = (expRes && expRes.expenses) || [];
     state.dialerStatus = dialerRes || null;
     state.events = (evRes && evRes.events) || [];
+    state.auditLogs = (auditRes && auditRes.logs) || [];
 
     localStorage.setItem(SHARED_HOUSES_KEY, JSON.stringify(state.houses));
     localStorage.setItem(SHARED_PAYMENTS_KEY, JSON.stringify(state.payments));
@@ -327,6 +335,7 @@ async function loadAllData() {
     state.payments = [];
     state.expenses = [];
     state.events = [];
+    state.auditLogs = [];
     state.dialerStatus = null;
     showToast(`Database unavailable: ${err.message}`);
   }
@@ -341,6 +350,7 @@ async function loadAllData() {
   renderEventsSmsList();
   renderNewEventSmsBanner();
   renderDevoteesDirectory();
+  renderAuditLogs();
   renderGallery();
 }
 
@@ -1052,6 +1062,33 @@ function renderDevoteesDirectory() {
   });
 }
 
+function renderAuditLogs() {
+  const el = $("r1AuditLogsList");
+  if (!el) return;
+  if (!state.auditLogs || !state.auditLogs.length) {
+    el.innerHTML = `<p style="color:var(--muted);margin:0;">${
+      state.lang === "te" ? "ఆడిట్ లాగ్స్ ఇంకా లేవు." : "No audit logs recorded yet."
+    }</p>`;
+    return;
+  }
+  el.innerHTML = state.auditLogs
+    .map(
+      (l) => `
+      <div class="list-card" style="padding:10px 12px;">
+        <div class="list-card-top">
+          <div>
+            <span class="badge badge-advance" style="margin-bottom:4px;">${(l.actor_role || "").toUpperCase()} • ${l.action}</span>
+            <div style="font-size:0.86rem;font-weight:700;">${l.target_type}: ${l.target_id}</div>
+            ${l.details ? `<div style="font-size:0.8rem;color:var(--muted);">${l.details}</div>` : ""}
+            <div style="font-size:0.78rem;color:var(--primary-dark);font-weight:700;margin-top:2px;">🕒 ${formatDateTime(l.created_at)}</div>
+          </div>
+        </div>
+      </div>
+    `
+    )
+    .join("");
+}
+
 function renderGallery() {
   const grid = $("r1GalleryGrid");
   if (!grid) return;
@@ -1328,6 +1365,23 @@ function initHandlers() {
       showToast(err.message);
     }
   });
+
+  if ($("refreshAuditLogsBtn")) {
+    $("refreshAuditLogsBtn").addEventListener("click", async () => {
+      if (!state.unlocked) return;
+      try {
+        $("refreshAuditLogsBtn").disabled = true;
+        const res = await apiFetch("/api/audit-logs");
+        state.auditLogs = (res && res.logs) || [];
+        renderAuditLogs();
+        showToast(state.lang === "te" ? "ఆడిట్ లాగ్స్ అప్‌డేట్ అయ్యాయి!" : "Audit logs refreshed!");
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        $("refreshAuditLogsBtn").disabled = false;
+      }
+    });
+  }
 
   $("houseSearchInput").addEventListener("input", (e) => {
     state.searchQuery = e.target.value;

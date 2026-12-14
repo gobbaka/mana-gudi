@@ -194,6 +194,50 @@ def init_db() -> None:
                 created_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS committees (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                role_title TEXT NOT NULL,
+                phone TEXT,
+                term_start TEXT,
+                term_end TEXT,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS staff_volunteers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                role_type TEXT NOT NULL,
+                phone TEXT,
+                assigned_area TEXT,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS devotees (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                house_number INTEGER NOT NULL,
+                full_name TEXT NOT NULL,
+                full_name_te TEXT,
+                phone TEXT,
+                relation TEXT,
+                is_primary INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS expense_categories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT UNIQUE NOT NULL,
+                name_te TEXT,
+                is_active INTEGER NOT NULL DEFAULT 1
+            );
+
+            CREATE TABLE IF NOT EXISTS receipt_counters (
+                year INTEGER PRIMARY KEY,
+                last_seq INTEGER NOT NULL DEFAULT 0
+            );
+
             CREATE INDEX IF NOT EXISTS idx_houses_num ON houses(house_number);
             CREATE INDEX IF NOT EXISTS idx_payments_created ON payments(created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_payments_house ON payments(house_number);
@@ -212,12 +256,48 @@ def init_db() -> None:
                 """,
                 (_now_iso(),),
             )
-        # Safe schema migration for existing SQLite DBs missing payments.upi_ref or payments.status
-        cols = {r[1] for r in conn.execute("PRAGMA table_info(payments)").fetchall()}
-        if "upi_ref" not in cols:
+        # Seed default expense categories cleanly
+        default_categories = [
+            ("Pooja Samagri", "పూజా సామగ్రి"),
+            ("Annadanam", "అన్నదానం"),
+            ("Electricity & Water", "విద్యుత్ & నీరు"),
+            ("Maintenance & Repairs", "నిర్వహణ & మరమ్మతులు"),
+            ("Festival Arrangements", "ఉత్సవ ఏర్పాట్లు"),
+            ("Priest Dakshina", "అర్చక దక్షిణ"),
+            ("Other", "ఇతర ఖర్చులు"),
+        ]
+        conn.executemany(
+            "INSERT OR IGNORE INTO expense_categories (name, name_te, is_active) VALUES (?, ?, 1)",
+            default_categories,
+        )
+
+        # Safe schema migration for existing SQLite DBs
+        pay_cols = {r[1] for r in conn.execute("PRAGMA table_info(payments)").fetchall()}
+        if "upi_ref" not in pay_cols:
             conn.execute("ALTER TABLE payments ADD COLUMN upi_ref TEXT NOT NULL DEFAULT ''")
-        if "status" not in cols:
+        if "status" not in pay_cols:
             conn.execute("ALTER TABLE payments ADD COLUMN status TEXT NOT NULL DEFAULT 'paid'")
+        if "receipt_number" not in pay_cols:
+            conn.execute("ALTER TABLE payments ADD COLUMN receipt_number TEXT NOT NULL DEFAULT ''")
+
+        exp_cols = {r[1] for r in conn.execute("PRAGMA table_info(expenses)").fetchall()}
+        if "category_id" not in exp_cols:
+            conn.execute("ALTER TABLE expenses ADD COLUMN category_id INTEGER")
+
         conn.commit()
     finally:
         conn.close()
+
+
+def generate_receipt_number(conn: sqlite3.Connection) -> str:
+    """Atomically increment receipt_counters for the current year and return MG-YYYY-XXXX."""
+    year = datetime.now(timezone.utc).year
+    conn.execute(
+        """
+        INSERT INTO receipt_counters (year, last_seq) VALUES (?, 1)
+        ON CONFLICT(year) DO UPDATE SET last_seq = last_seq + 1
+        """,
+        (year,),
+    )
+    seq = conn.execute("SELECT last_seq FROM receipt_counters WHERE year = ?", (year,)).fetchone()[0]
+    return f"MG-{year}-{seq:04d}"

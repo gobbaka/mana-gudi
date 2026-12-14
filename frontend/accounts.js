@@ -5,9 +5,7 @@ const API_BASE =
     ? "http://127.0.0.1:8080"
     : "";
 
-// Configurable 4-digit Accounts PIN (Role 2)
-const ACCOUNTS_PIN = "1436";
-const ACCOUNTS_UNLOCK_KEY = "mana_gudi_role2_unlocked";
+const ACCOUNTS_TOKEN_KEY = "mana_gudi_role2_token";
 const SHARED_PAYMENTS_KEY = "mana_gudi_local_payments";
 const SHARED_EXPENSES_KEY = "mana_gudi_local_expenses";
 const CLIENT_SCHEMA_KEY = "mana_gudi_schema_v";
@@ -107,7 +105,7 @@ const I18N = {
 const state = {
   lang: "en",
   activeTab: "overview",
-  unlocked: sessionStorage.getItem(ACCOUNTS_UNLOCK_KEY) === "1",
+  unlocked: Boolean(sessionStorage.getItem(ACCOUNTS_TOKEN_KEY)),
   dashboard: null,
   payments: [],
   expenses: [],
@@ -126,8 +124,16 @@ function showToast(msg) {
 }
 
 async function apiFetch(path, options = {}) {
-  const res = await fetch(`${API_BASE}${path}`, { cache: "no-store", ...options });
+  const token = sessionStorage.getItem(ACCOUNTS_TOKEN_KEY);
+  const headers = { ...(options.headers || {}) };
+  if (token) headers["X-Role-Token"] = token;
+  const res = await fetch(`${API_BASE}${path}`, { cache: "no-store", ...options, headers });
   if (!res.ok) {
+    if ((res.status === 401 || res.status === 403) && path !== "/api/auth/role-login") {
+      sessionStorage.removeItem(ACCOUNTS_TOKEN_KEY);
+      state.unlocked = false;
+      updateGateUI();
+    }
     let errText = `Error ${res.status}`;
     try {
       const data = await res.json();
@@ -405,22 +411,29 @@ function initHandlers() {
 
   $("pinForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    if ($("pinInput").value.trim() !== ACCOUNTS_PIN) {
-      $("pinError").textContent = state.lang === "te" ? "తప్పు PIN! మళ్ళీ ప్రయత్నించండి." : "Incorrect PIN. Try again.";
+    const pinVal = $("pinInput").value.trim();
+    try {
+      const res = await apiFetch("/api/auth/role-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: "role2", pin: pinVal }),
+      });
+      $("pinError").classList.add("hidden");
+      $("pinInput").value = "";
+      sessionStorage.setItem(ACCOUNTS_TOKEN_KEY, res.token);
+      state.unlocked = true;
+      updateGateUI();
+      await loadAllData();
+    } catch (err) {
+      $("pinError").textContent = err.message || (state.lang === "te" ? "తప్పు PIN! మళ్ళీ ప్రయత్నించండి." : "Incorrect PIN. Try again.");
       $("pinError").classList.remove("hidden");
-      return;
     }
-    $("pinError").classList.add("hidden");
-    $("pinInput").value = "";
-    state.unlocked = true;
-    sessionStorage.setItem(ACCOUNTS_UNLOCK_KEY, "1");
-    updateGateUI();
-    await loadAllData();
   });
 
   $("lockAccountsBtn").addEventListener("click", () => {
+    apiFetch("/api/auth/role-logout", { method: "POST" }).catch(() => {});
     state.unlocked = false;
-    sessionStorage.removeItem(ACCOUNTS_UNLOCK_KEY);
+    sessionStorage.removeItem(ACCOUNTS_TOKEN_KEY);
     updateGateUI();
   });
 

@@ -1,13 +1,17 @@
+import hmac
 import os
 import re
+import secrets
 import sqlite3
+import time
 import uuid
+from collections import defaultdict
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -26,6 +30,74 @@ AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+_FAILED_LOGIN_ATTEMPTS: dict[str, list[float]] = defaultdict(list)
+_RATE_LIMIT_MAX_FAILS = 5
+_RATE_LIMIT_WINDOW_SEC = 300
+
+
+def log_audit(
+    conn: sqlite3.Connection,
+    actor_role: str,
+    action: str,
+    target_type: str,
+    target_id: str,
+    details: str = "",
+) -> None:
+    conn.execute(
+        """
+        INSERT INTO audit_logs (actor_role, action, target_type, target_id, details, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (actor_role, action, target_type, str(target_id), details, _now_iso()),
+    )
+
+
+def _get_session_role(conn: sqlite3.Connection, token: Optional[str]) -> Optional[str]:
+    if not token:
+        return None
+    row = conn.execute(
+        "SELECT role, expires_at, revoked FROM role_sessions WHERE token = ?",
+        (token.strip(),),
+    ).fetchone()
+    if not row or row["revoked"]:
+        return None
+    if row["expires_at"] <= _now_iso():
+        return None
+    return row["role"]
+
+
+def require_role(*allowed_roles: str):
+    def _dep(x_role_token: Optional[str] = Header(default=None, alias="X-Role-Token")) -> str:
+        if not x_role_token:
+            raise HTTPException(status_code=401, detail="Missing role token")
+        init_db()
+        conn = get_conn()
+        try:
+            role = _get_session_role(conn, x_role_token)
+        finally:
+            conn.close()
+        if not role:
+            raise HTTPException(status_code=401, detail="Invalid or expired role session")
+        if role not in allowed_roles:
+            raise HTTPException(status_code=403, detail="Insufficient role permissions")
+        return role
+
+    return _dep
+
+
+def _validate_file_magic(content: bytes, allow_pdf: bool = False) -> str:
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if content.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return ".webp"
+    if allow_pdf and content.startswith(b"%PDF-"):
+        return ".pdf"
+    allowed = "PNG, JPEG, WEBP, or PDF" if allow_pdf else "PNG, JPEG, or WEBP"
+    raise HTTPException(status_code=400, detail=f"Invalid file signature. Allowed formats: {allowed}")
 
 
 @asynccontextmanager
@@ -128,7 +200,66 @@ class AutoDialerCompleteRequest(BaseModel):
     notes: str = ""
 
 
+class RoleLoginRequest(BaseModel):
+    role: Literal["role1", "role2"]
+    pin: str = Field(..., min_length=4, max_length=12)
+
+
 # ---------- Auth & Config Routes ----------
+
+@app.post("/api/auth/role-login")
+def role_login(payload: RoleLoginRequest, request: Request):
+    init_db()
+    client_ip = (request.client.host if request.client else "") or "unknown"
+    now_ts = time.time()
+    recent_fails = [t for t in _FAILED_LOGIN_ATTEMPTS[client_ip] if now_ts - t < _RATE_LIMIT_WINDOW_SEC]
+    _FAILED_LOGIN_ATTEMPTS[client_ip] = recent_fails
+    if len(recent_fails) >= _RATE_LIMIT_MAX_FAILS:
+        raise HTTPException(status_code=429, detail="Too many failed PIN attempts. Try again in 5 minutes.")
+
+    expected_pin = (
+        (os.getenv("ORGANIZER_PIN") or "1346").strip()
+        if payload.role == "role1"
+        else (os.getenv("ACCOUNTS_PIN") or "1436").strip()
+    )
+    if not hmac.compare_digest(payload.pin.strip(), expected_pin):
+        _FAILED_LOGIN_ATTEMPTS[client_ip].append(now_ts)
+        raise HTTPException(status_code=401, detail="Invalid PIN")
+
+    _FAILED_LOGIN_ATTEMPTS.pop(client_ip, None)
+    token = secrets.token_urlsafe(32)
+    now_dt = datetime.now(timezone.utc)
+    expires_dt = now_dt + timedelta(hours=12)
+
+    conn = get_conn()
+    try:
+        conn.execute(
+            """
+            INSERT INTO role_sessions (token, role, created_at, expires_at, revoked)
+            VALUES (?, ?, ?, ?, 0)
+            """,
+            (token, payload.role, now_dt.isoformat(), expires_dt.isoformat()),
+        )
+        log_audit(conn, payload.role, "role_login", "session", payload.role, f"ip={client_ip}")
+        conn.commit()
+        return {"token": token, "role": payload.role}
+    finally:
+        conn.close()
+
+
+@app.post("/api/auth/role-logout")
+def role_logout(x_role_token: Optional[str] = Header(default=None, alias="X-Role-Token")):
+    if not x_role_token:
+        return {"message": "Logged out"}
+    init_db()
+    conn = get_conn()
+    try:
+        conn.execute("UPDATE role_sessions SET revoked = 1 WHERE token = ?", (x_role_token.strip(),))
+        conn.commit()
+        return {"message": "Logged out"}
+    finally:
+        conn.close()
+
 
 @app.post("/api/auth/devotee-login")
 def devotee_login(payload: DevoteeLoginRequest):
@@ -206,6 +337,7 @@ async def update_upi_config(
     upi_id: str = Form(""),
     payee_name: str = Form(""),
     qr_file: Optional[UploadFile] = File(default=None),
+    actor_role: str = Depends(require_role("role1")),
 ):
     init_db()
     upi_clean = upi_id.strip()
@@ -214,12 +346,10 @@ async def update_upi_config(
     qr_url: Optional[str] = None
 
     if qr_file is not None and qr_file.filename:
-        ext = Path(qr_file.filename).suffix.lower()
-        if ext not in {".png", ".jpg", ".jpeg", ".webp"}:
-            ext = ".png"
         content = await qr_file.read()
         if len(content) > 5 * 1024 * 1024:
             raise HTTPException(status_code=400, detail="QR image too large (max 5MB)")
+        ext = _validate_file_magic(content, allow_pdf=False)
         filename = f"temple_qr_{uuid.uuid4().hex[:10]}{ext}"
         (UPLOADS_DIR / filename).write_bytes(content)
         qr_url = f"/uploads/{filename}"
@@ -236,6 +366,7 @@ async def update_upi_config(
                 "UPDATE settings SET upi_id = ?, payee_name = ?, updated_at = ? WHERE id = 'temple_config'",
                 (upi_clean, payee_clean, now),
             )
+        log_audit(conn, actor_role, "update_upi_config", "settings", "temple_config", f"upi_id={upi_clean}")
         conn.commit()
         row = conn.execute("SELECT upi_id, payee_name, qr_url FROM settings WHERE id = 'temple_config'").fetchone()
         return {
@@ -333,14 +464,25 @@ def get_dashboard(role: Optional[str] = Query(default="role1")):
         conn.close()
 
 
+def _mask_phone(phone: Optional[str]) -> str:
+    digits = re.sub(r"\D", "", phone or "")
+    if len(digits) >= 4:
+        return f"+91XXXXXX{digits[-4:]}"
+    return ""
+
+
 @app.get("/api/houses")
 def list_houses(
     status: Optional[str] = Query(default=None),
     q: Optional[str] = Query(default=None),
+    x_role_token: Optional[str] = Header(default=None, alias="X-Role-Token"),
 ):
     init_db()
     conn = get_conn()
     try:
+        role = _get_session_role(conn, x_role_token)
+        is_privileged = role in ("role1", "role2")
+
         clauses = []
         params: list = []
         if status and status != "all":
@@ -361,7 +503,12 @@ def list_houses(
             f"SELECT * FROM houses {where_sql} ORDER BY house_number ASC",
             params,
         ).fetchall()
-        houses = [row_to_dict(r) for r in rows]
+        houses = []
+        for r in rows:
+            d = row_to_dict(r)
+            if not is_privileged:
+                d["phone"] = _mask_phone(d.get("phone"))
+            houses.append(d)
         return {"houses": houses, "count": len(houses)}
     finally:
         conn.close()
@@ -397,7 +544,11 @@ def get_single_house(house_id: str):
 
 
 @app.patch("/api/houses/{house_number}")
-def update_house(house_number: int, payload: HouseUpdate):
+def update_house(
+    house_number: int,
+    payload: HouseUpdate,
+    actor_role: str = Depends(require_role("role1")),
+):
     init_db()
     updates = {k: v for k, v in payload.model_dump().items() if v is not None}
     if not updates:
@@ -579,7 +730,10 @@ def _recompute_house_from_paid_payments(conn: sqlite3.Connection, house_number: 
 
 
 @app.patch("/api/payments/{payment_id}/approve")
-def approve_payment(payment_id: str):
+def approve_payment(
+    payment_id: str,
+    actor_role: str = Depends(require_role("role1", "role2")),
+):
     init_db()
     if not payment_id.isdigit():
         raise HTTPException(status_code=400, detail="Invalid payment ID")
@@ -588,6 +742,8 @@ def approve_payment(payment_id: str):
         pay_row = conn.execute("SELECT * FROM payments WHERE id = ?", (int(payment_id),)).fetchone()
         if not pay_row:
             raise HTTPException(status_code=404, detail="Payment not found")
+        if (pay_row["status"] or "paid") != "verification_pending":
+            raise HTTPException(status_code=409, detail="Payment is already processed")
         now = _now_iso()
         conn.execute("UPDATE payments SET status = 'paid' WHERE id = ?", (int(payment_id),))
         conn.execute(
@@ -610,6 +766,7 @@ def approve_payment(payment_id: str):
                 pay_row["house_number"],
             ),
         )
+        log_audit(conn, actor_role, "approve_payment", "payment", payment_id, f"house={pay_row['house_code']}, amount={pay_row['amount']}")
         conn.commit()
         updated_pay = conn.execute("SELECT * FROM payments WHERE id = ?", (int(payment_id),)).fetchone()
         updated_house = conn.execute("SELECT * FROM houses WHERE house_number = ?", (pay_row["house_number"],)).fetchone()
@@ -623,7 +780,10 @@ def approve_payment(payment_id: str):
 
 
 @app.patch("/api/payments/{payment_id}/reject")
-def reject_payment(payment_id: str):
+def reject_payment(
+    payment_id: str,
+    actor_role: str = Depends(require_role("role1", "role2")),
+):
     init_db()
     if not payment_id.isdigit():
         raise HTTPException(status_code=400, detail="Invalid payment ID")
@@ -632,8 +792,11 @@ def reject_payment(payment_id: str):
         pay_row = conn.execute("SELECT * FROM payments WHERE id = ?", (int(payment_id),)).fetchone()
         if not pay_row:
             raise HTTPException(status_code=404, detail="Payment not found")
+        if (pay_row["status"] or "paid") != "verification_pending":
+            raise HTTPException(status_code=409, detail="Payment is already processed")
         conn.execute("UPDATE payments SET status = 'rejected' WHERE id = ?", (int(payment_id),))
         _recompute_house_from_paid_payments(conn, pay_row["house_number"])
+        log_audit(conn, actor_role, "reject_payment", "payment", payment_id, f"house={pay_row['house_code']}, amount={pay_row['amount']}")
         conn.commit()
         updated_pay = conn.execute("SELECT * FROM payments WHERE id = ?", (int(payment_id),)).fetchone()
         updated_house = conn.execute("SELECT * FROM houses WHERE house_number = ?", (pay_row["house_number"],)).fetchone()
@@ -647,7 +810,10 @@ def reject_payment(payment_id: str):
 
 
 @app.delete("/api/payments/{payment_id}")
-def delete_payment(payment_id: str):
+def delete_payment(
+    payment_id: str,
+    actor_role: str = Depends(require_role("role1")),
+):
     init_db()
     if not payment_id.isdigit():
         raise HTTPException(status_code=400, detail="Invalid payment ID")
@@ -660,6 +826,7 @@ def delete_payment(payment_id: str):
 
         conn.execute("DELETE FROM payments WHERE id = ?", (int(payment_id),))
         _recompute_house_from_paid_payments(conn, house_number)
+        log_audit(conn, actor_role, "delete_payment", "payment", payment_id, f"house={pay_row['house_code']}, amount={pay_row['amount']}")
 
         conn.commit()
         return {"message": "Payment deleted"}
@@ -715,7 +882,10 @@ def list_expenses(
 
 
 @app.post("/api/expenses")
-def create_expense(payload: ExpenseCreate):
+def create_expense(
+    payload: ExpenseCreate,
+    actor_role: str = Depends(require_role("role1", "role2")),
+):
     init_db()
     now = _now_iso()
     month_key = payload.month_key or datetime.now(timezone.utc).strftime("%Y-%m")
@@ -749,6 +919,7 @@ def create_expense(payload: ExpenseCreate):
                 now,
             ),
         )
+        log_audit(conn, actor_role, "create_expense", "expense", str(cur.lastrowid), f"where={where_clean}, amount={payload.amount}")
         conn.commit()
         row = conn.execute("SELECT * FROM expenses WHERE id = ?", (cur.lastrowid,)).fetchone()
         return {"message": "Expense saved", "expense": row_to_dict(row)}
@@ -757,7 +928,11 @@ def create_expense(payload: ExpenseCreate):
 
 
 @app.patch("/api/expenses/{expense_id}/approve")
-def approve_expense(expense_id: str, payload: ExpenseApprove):
+def approve_expense(
+    expense_id: str,
+    payload: ExpenseApprove,
+    actor_role: str = Depends(require_role("role1", "role2")),
+):
     init_db()
     if not expense_id.isdigit():
         raise HTTPException(status_code=400, detail="Invalid expense ID")
@@ -781,6 +956,7 @@ def approve_expense(expense_id: str, payload: ExpenseApprove):
 
         set_clause = ", ".join(f"{k} = ?" for k in updates.keys())
         conn.execute(f"UPDATE expenses SET {set_clause} WHERE id = ?", list(updates.values()) + [exp_id])
+        log_audit(conn, actor_role, "approve_expense", "expense", expense_id, f"source={payload.source}")
         conn.commit()
         row = conn.execute("SELECT * FROM expenses WHERE id = ?", (exp_id,)).fetchone()
         return {"message": "Expense approved and logged", "expense": row_to_dict(row)}
@@ -789,15 +965,16 @@ def approve_expense(expense_id: str, payload: ExpenseApprove):
 
 
 @app.post("/api/upload-bill")
-async def upload_bill(file: UploadFile = File(...)):
-    ext = Path(file.filename or "bill.jpg").suffix.lower()
-    if ext not in {".png", ".jpg", ".jpeg", ".webp", ".pdf"}:
-        ext = ".jpg"
-    filename = f"bill_{uuid.uuid4().hex[:10]}{ext}"
-    dest = UPLOADS_DIR / filename
+async def upload_bill(
+    file: UploadFile = File(...),
+    actor_role: str = Depends(require_role("role1", "role2")),
+):
     content = await file.read()
     if len(content) > 5 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="File too large (max 5MB)")
+    ext = _validate_file_magic(content, allow_pdf=True)
+    filename = f"bill_{uuid.uuid4().hex[:10]}{ext}"
+    dest = UPLOADS_DIR / filename
     dest.write_bytes(content)
     return {"bill_url": f"/uploads/{filename}", "filename": filename}
 
@@ -849,7 +1026,10 @@ def _dispatch_push_to_subscriptions(
 
 
 @app.post("/api/events")
-def create_event(payload: EventCreate):
+def create_event(
+    payload: EventCreate,
+    actor_role: str = Depends(require_role("role1")),
+):
     init_db()
     now = _now_iso()
     title_clean = payload.title.strip()
@@ -880,6 +1060,7 @@ def create_event(payload: EventCreate):
                 now,
             ),
         )
+        log_audit(conn, actor_role, "create_event", "event", str(cur.lastrowid), f"title={title_clean}, date={payload.event_date}")
         conn.commit()
         row = conn.execute("SELECT * FROM events WHERE id = ?", (cur.lastrowid,)).fetchone()
         return {"message": "Event posted", "event": row_to_dict(row)}
@@ -888,16 +1069,20 @@ def create_event(payload: EventCreate):
 
 
 @app.delete("/api/events/{event_id}")
-def delete_event(event_id: str):
+def delete_event(
+    event_id: str,
+    actor_role: str = Depends(require_role("role1")),
+):
     init_db()
     if not event_id.isdigit():
         raise HTTPException(status_code=400, detail="Invalid event ID")
     conn = get_conn()
     try:
         cur = conn.execute("DELETE FROM events WHERE id = ?", (int(event_id),))
-        conn.commit()
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Event not found")
+        log_audit(conn, actor_role, "delete_event", "event", event_id)
+        conn.commit()
         return {"message": "Event deleted"}
     finally:
         conn.close()
@@ -1010,7 +1195,7 @@ def get_pending_notifications_for_house(house_number: int, since_id: int = Query
 
 
 @app.post("/api/notifications/send-pending-reminders")
-def send_pending_amount_reminders():
+def send_pending_amount_reminders(actor_role: str = Depends(require_role("role1"))):
     init_db()
     now = _now_iso()
     conn = get_conn()
@@ -1132,7 +1317,7 @@ def get_auto_dialer_status():
 
 
 @app.post("/api/auto-dialer/start")
-def start_auto_dialer():
+def start_auto_dialer(actor_role: str = Depends(require_role("role1"))):
     init_db()
     conn = get_conn()
     try:
@@ -1176,7 +1361,7 @@ def start_auto_dialer():
 
 
 @app.post("/api/auto-dialer/stop")
-def stop_auto_dialer():
+def stop_auto_dialer(actor_role: str = Depends(require_role("role1"))):
     init_db()
     conn = get_conn()
     try:
@@ -1276,9 +1461,12 @@ class AdminResetRequest(BaseModel):
 
 
 @app.post("/api/admin/reset-test-data")
-def reset_test_data(payload: AdminResetRequest):
+def reset_test_data(
+    payload: AdminResetRequest,
+    actor_role: str = Depends(require_role("role1")),
+):
     expected_pin = (os.getenv("ORGANIZER_PIN") or "1346").strip()
-    if payload.pin.strip() != expected_pin:
+    if not hmac.compare_digest(payload.pin.strip(), expected_pin):
         raise HTTPException(status_code=403, detail="Invalid Organizer PIN")
     init_db()
     conn = get_conn()
@@ -1287,6 +1475,7 @@ def reset_test_data(payload: AdminResetRequest):
         for table in ("payments", "expenses", "events", "houses", "auto_dialer_queue", "reminders"):
             cur = conn.execute(f"DELETE FROM {table}")
             deleted[table] = cur.rowcount
+        log_audit(conn, actor_role, "reset_test_data", "database", "all", str(deleted))
         conn.commit()
         return {"message": "All test data cleared (settings & UPI config preserved)", "deleted": deleted}
     finally:

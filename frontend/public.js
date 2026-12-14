@@ -54,6 +54,7 @@ const I18N = {
     payUpiBtn: "✅ I Have Paid",
     upiReturnPrompt: "Completed payment in your UPI app? Tap \"I Have Paid\" above to submit for committee verification.",
     sevaReceiptTitle: "🪔 Seva Receipt (సేవా రసీదు)",
+    receiptNoLabel: "Receipt No. / రసీదు నంబర్",
     receiptHouseLabel: "House & Devotee",
     receiptAmountLabel: "Contribution",
     receiptDateTimeLabel: "Date & Time",
@@ -61,6 +62,8 @@ const I18N = {
     myHistoryTitle: "📜 My Contribution History (Date & Time)",
     upcomingEventsTitle: "🪔 Upcoming Poojas & Bhajans",
     fundsSummaryTitle: "🏛️ Temple Funds Summary",
+    categorySummaryTitle: "📊 Category Expense Summary",
+    committeeTitle: "🛕 Temple Committee",
   },
   te: {
     appTitle: "మన గుడి",
@@ -91,6 +94,7 @@ const I18N = {
     payUpiBtn: "✅ చెల్లించాను (I Have Paid)",
     upiReturnPrompt: "UPI యాప్‌లో చెల్లింపు పూర్తయిందా? కమిటీ ధృవీకరణ కోసం పై \"చెల్లించాను\" నొక్కండి.",
     sevaReceiptTitle: "🪔 సేవా రసీదు (Seva Receipt)",
+    receiptNoLabel: "రసీదు నంబర్ (Receipt No.)",
     receiptHouseLabel: "ఇల్లు & భక్తులు",
     receiptAmountLabel: "విరాళం",
     receiptDateTimeLabel: "తేదీ & సమయం",
@@ -98,6 +102,8 @@ const I18N = {
     myHistoryTitle: "📜 నా విరాళాల చరిత్ర (తేదీ & సమయం)",
     upcomingEventsTitle: "🪔 రాబోయే పూజలు & భజనలు",
     fundsSummaryTitle: "🏛️ ఆలయ నిల్వ వివరాలు",
+    categorySummaryTitle: "📊 విభాగాల వారీ ఖర్చులు",
+    committeeTitle: "🛕 ఆలయ కమిటీ",
   },
 };
 
@@ -108,6 +114,8 @@ const state = {
   dashboard: null,
   myPayments: [],
   events: [],
+  committees: [],
+  categorySummary: [],
   gallery: JSON.parse(localStorage.getItem(GALLERY_STORAGE_KEY) || "[]"),
   upiConfig: {
     upi_id: TEMPLE_UPI_ID,
@@ -201,6 +209,9 @@ function applyLanguage() {
   renderMyHouse();
   renderMyPayments();
   renderEvents();
+  renderPubGallery();
+  renderPubCategorySummary();
+  renderPubCommittee();
 }
 
 function updateAuthView() {
@@ -233,11 +244,14 @@ async function loadDevoteeDashboard() {
     }
 
     num = houseRes.house_number;
-    const [dash, payRes, evRes, upiCfg] = await Promise.all([
+    const [dash, payRes, evRes, upiCfg, galRes, comRes, catSumRes] = await Promise.all([
       apiFetch("/api/dashboard?role=role3"),
       apiFetch(`/api/payments?house_number=${num}&limit=20`),
       apiFetch("/api/events"),
       apiFetch("/api/upi-config").catch(() => null),
+      apiFetch("/api/gallery").catch(() => null),
+      apiFetch("/api/committees").catch(() => ({ committees: [] })),
+      apiFetch("/api/expenses/public-summary").catch(() => ({ category_breakdown: [] })),
     ]);
     state.dashboard = dash;
     state.devotee = {
@@ -248,6 +262,12 @@ async function loadDevoteeDashboard() {
     localStorage.setItem(DEVOTEE_STORAGE_KEY, JSON.stringify(state.devotee));
     state.myPayments = payRes.payments || [];
     state.events = evRes.events || [];
+    state.committees = (comRes && comRes.committees) || [];
+    state.categorySummary = (catSumRes && catSumRes.category_breakdown) || [];
+    if (galRes && Array.isArray(galRes.photos)) {
+      state.gallery = galRes.photos;
+      localStorage.setItem(GALLERY_STORAGE_KEY, JSON.stringify(state.gallery));
+    }
     if (upiCfg) {
       state.upiConfig = upiCfg;
       localStorage.setItem(UPI_CONFIG_KEY, JSON.stringify(upiCfg));
@@ -261,6 +281,8 @@ async function loadDevoteeDashboard() {
   renderMyPayments();
   renderEvents();
   renderPubGallery();
+  renderPubCategorySummary();
+  renderPubCommittee();
   syncUpiQrAndLink();
 }
 
@@ -344,6 +366,9 @@ function showSevaReceipt(payment) {
   const h = state.devotee || {};
   const name = state.lang === "te" ? h.resident_name_te || h.resident_name : h.resident_name;
   $("srHouse").textContent = `${payment.house_code || h.house_code || ""} — ${name || ""}`;
+  if ($("srReceiptNo")) {
+    $("srReceiptNo").textContent = payment.receipt_number || (state.lang === "te" ? "ఆమోదం పెండింగ్" : "Pending Approval");
+  }
   $("srAmount").textContent = formatINR(payment.amount);
   $("srDateTime").textContent = formatDateTime(payment.created_at);
   $("srMode").textContent = `${(payment.payment_mode || "upi").toUpperCase()}${payment.notes ? ` • ${payment.notes}` : ""}`;
@@ -369,11 +394,14 @@ function renderMyPayments() {
           : st === "rejected"
           ? `<span class="badge badge-pending">✕ ${state.lang === "te" ? "తిరస్కరించబడింది" : "Rejected"}</span>`
           : `<span class="badge badge-paid">✓ ${state.lang === "te" ? "ధృవీకరించబడింది" : "Approved"}</span>`;
+      const receiptBadge = p.receipt_number
+        ? `<span class="badge badge-advance" style="margin-left:4px;">🧾 Receipt #: ${p.receipt_number}</span>`
+        : "";
       return `
       <div class="list-card">
         <div class="list-card-top">
           <div>
-            <div style="margin-bottom:4px;">${stBadge}</div>
+            <div style="margin-bottom:4px;">${stBadge}${receiptBadge}</div>
             <strong>${p.house_code || state.devotee.house_code} — ${(p.payment_mode || "upi").toUpperCase()}</strong>
             <div style="font-size:0.86rem;color:var(--muted);">${p.notes || ""}</div>
             <div style="font-size:0.82rem;color:var(--primary-dark);font-weight:700;margin-top:2px;">🕒 ${formatDateTime(p.created_at)}</div>
@@ -413,7 +441,9 @@ function renderEvents() {
 function renderPubGallery() {
   const grid = $("pubGalleryGrid");
   if (!grid) return;
-  const photos = JSON.parse(localStorage.getItem(GALLERY_STORAGE_KEY) || "[]");
+  const photos = state.gallery && state.gallery.length
+    ? state.gallery
+    : JSON.parse(localStorage.getItem(GALLERY_STORAGE_KEY) || "[]");
   if (!photos.length) {
     grid.innerHTML = `<p style="color:var(--muted);margin:0;grid-column:1/-1;">${
       state.lang === "te" ? "ఇంకా ఆలయ ఫోటోలు లేవు." : "No temple photos uploaded yet."
@@ -422,7 +452,8 @@ function renderPubGallery() {
   }
   grid.innerHTML = photos
     .map((item) => {
-      const src = item.url.startsWith("/uploads/") ? `${API_BASE}${item.url}` : item.url;
+      const rawUrl = item.image_url || item.url || "";
+      const src = rawUrl.startsWith("/uploads/") ? `${API_BASE}${rawUrl}` : rawUrl;
       return `
         <div class="gallery-item">
           <img src="${src}" alt="${item.caption || "Mana Gudi"}" />
@@ -430,6 +461,53 @@ function renderPubGallery() {
         </div>
       `;
     })
+    .join("");
+}
+
+function renderPubCategorySummary() {
+  const el = $("pubCategorySummaryList");
+  if (!el) return;
+  if (!state.categorySummary || !state.categorySummary.length) {
+    el.innerHTML = `<p style="color:var(--muted);margin:0;">${
+      state.lang === "te" ? "ఇంకా ఖర్చుల సారాంశం లేదు." : "No category expense summary yet."
+    }</p>`;
+    return;
+  }
+  el.innerHTML = state.categorySummary
+    .map((c) => {
+      const label = state.lang === "te" ? c.category_name_te || c.category_name : c.category_name;
+      return `
+        <div class="list-card">
+          <div class="list-card-top">
+            <strong>🏷️ ${label}</strong>
+            <span class="amount-tag">${formatINR(c.total)}</span>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderPubCommittee() {
+  const el = $("pubCommitteeList");
+  if (!el) return;
+  if (!state.committees || !state.committees.length) {
+    el.innerHTML = `<p style="color:var(--muted);margin:0;">${
+      state.lang === "te" ? "ఆలయ కమిటీ వివరాలు ఇంకా లేవు." : "No committee members listed yet."
+    }</p>`;
+    return;
+  }
+  el.innerHTML = state.committees
+    .map(
+      (m) => `
+      <div class="list-card">
+        <div class="list-card-top">
+          <strong>${m.name}</strong>
+          <span class="badge badge-advance">${m.role_title}</span>
+        </div>
+      </div>
+    `
+    )
     .join("");
 }
 

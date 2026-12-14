@@ -238,6 +238,14 @@ def init_db() -> None:
                 last_seq INTEGER NOT NULL DEFAULT 0
             );
 
+            CREATE TABLE IF NOT EXISTS gallery_photos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                image_url TEXT NOT NULL,
+                caption TEXT NOT NULL DEFAULT '',
+                uploaded_by TEXT NOT NULL DEFAULT 'Temple Organizer',
+                created_at TEXT NOT NULL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_houses_num ON houses(house_number);
             CREATE INDEX IF NOT EXISTS idx_payments_created ON payments(created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_payments_house ON payments(house_number);

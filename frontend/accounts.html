@@ -151,9 +151,17 @@
                   <input id="exAmount" type="number" min="1" required placeholder="500" />
                 </div>
               </div>
-              <div>
-                <label class="field-label" for="exDate" data-i18n="dateLabel">Date</label>
-                <input id="exDate" type="date" required />
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="exDate" data-i18n="dateLabel">Date</label>
+                  <input id="exDate" type="date" required />
+                </div>
+                <div>
+                  <label class="field-label" for="exCategory" data-i18n="categoryLabel">Category / విభాగం (Optional)</label>
+                  <select id="exCategory">
+                    <option value="">-- Select Category --</option>
+                  </select>
+                </div>
               </div>
               <button type="submit" class="btn btn-primary btn-block" data-i18n="logExpenseBtn">
                 Save Expense &amp; Update Balance
@@ -165,7 +173,12 @@
         <!-- ==================== TAB 3: లెడ్జర్ (FULL LEDGER) ==================== -->
         <section id="tab-ledger" class="acc-tab-panel hidden" style="display:flex;flex-direction:column;gap:16px;">
           <div class="card">
-            <h2 class="card-title" data-i18n="fullLedgerTitle">📜 Full Financial Ledger (Date &amp; Time)</h2>
+            <h2 class="card-title">
+              <span data-i18n="fullLedgerTitle">📜 Full Financial Ledger (Date &amp; Time)</span>
+              <button type="button" id="exportLedgerCsvBtn" class="btn btn-outline btn-sm" data-i18n="exportCsvBtn">
+                📥 Export CSV
+              </button>
+            </h2>
             <div class="form-grid two-col" style="margin-bottom:12px;">
               <input id="ledgerSearchInput" type="text" placeholder="Search house, devotee, or expense..." />
               <div class="chip-row" id="ledgerFilterChips">
@@ -187,6 +200,10 @@
       <h3 style="margin-top:0;color:var(--primary-dark);" data-i18n="receiptTitle">
         🛕 Mana Gudi — Monthly Financial Summary
       </h3>
+      <div class="no-print" style="margin-bottom:10px;">
+        <label class="field-label" for="receiptMonthInput" data-i18n="selectMonthLabel">Select Month</label>
+        <input type="month" id="receiptMonthInput" />
+      </div>
       <div id="receiptBody"></div>
       <div class="no-print" style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;">
         <button type="button" onclick="window.print()" class="btn btn-primary btn-sm" data-i18n="printBtn">🖨 Print / Save PDF</button>

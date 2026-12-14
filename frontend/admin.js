@@ -43,8 +43,23 @@ const I18N = {
     galleryCaptionLabel: "Caption (Optional)",
     addPhotoBtn: "+ Add Photo to Gallery",
     devoteeDirTitle: "👥 Registered Devotees & Houses Directory",
+    familyMembersTitle: "👨‍👩‍👧‍👦 Family Members / Devotees (కుటుంబ సభ్యులు)",
+    relationLabel: "Relation",
+    memberNameLabel: "Member Name",
+    memberNameTeLabel: "Telugu Name (Optional)",
+    addMemberBtn: "+ Add Family Member",
+    committeeStaffTitle: "🛕 Temple Committee & Volunteers (కమిటీ & వాలంటీర్లు)",
+    committeeNameLabel: "Committee Member Name",
+    committeeRoleLabel: "Role / Title",
+    addCommitteeBtn: "+ Add Committee Member",
+    staffNameLabel: "Staff / Volunteer Name",
+    staffRoleLabel: "Role Type",
+    staffAreaLabel: "Assigned Area (Optional)",
+    addStaffBtn: "+ Add Staff / Volunteer",
     auditLogsTitle: "🛡️ Security Audit Logs (ఆడిట్ లాగ్స్)",
     refreshAuditBtn: "🔄 Refresh Audit Logs",
+    remindersTitle: "📋 Sent Reminder Logs (పంపిన రిమైండర్ల హిస్టరీ)",
+    refreshRemindersBtn: "🔄 Refresh Reminder Logs",
     totalBalanceLabel: "Live Temple Balance (Bank + Cash)",
     housesPaidLabel: "Paid Houses",
     housesPendingLabel: "Pending Houses",
@@ -83,6 +98,7 @@ const I18N = {
     r1RecentPaymentsTitle: "📜 Recent Contributions (Date & Time)",
     resetTestTitle: "🗑️ Reset Test Data",
     resetTestDesc: "Clear all houses, payments, expenses, and events before production launch. Admin PIN & UPI QR settings remain safe.",
+    downloadBackupBtn: "💾 Download Full Backup (JSON)",
     resetTestBtn: "🗑️ Reset Test Data (PIN Required)",
     r1PostEventTitle: "🪔 Post Pooja / Bhajan Schedule",
     eventTitleLabel: "Event Title (English)",
@@ -100,6 +116,7 @@ const I18N = {
     whyLabel: "Why (Purpose)",
     billPhotoUploadLabel: "Upload Bill Photo (Optional)",
     billUrlLabel: "Or Bill Photo URL",
+    categoryLabel: "Category / విభాగం (Optional)",
     passBillBtn: "Save Expense & Update Balance",
   },
   te: {
@@ -123,8 +140,23 @@ const I18N = {
     galleryCaptionLabel: "వివరణ (ఐచ్ఛికం)",
     addPhotoBtn: "+ గ్యాలరీకి ఫోటో జోడించండి",
     devoteeDirTitle: "👥 నమోదైన భక్తులు & ఇళ్ల జాబితా",
+    familyMembersTitle: "👨‍👩‍👧‍👦 కుటుంబ సభ్యుల జాబితా (Family Members)",
+    relationLabel: "సంబంధం",
+    memberNameLabel: "సభ్యుని పేరు",
+    memberNameTeLabel: "తెలుగు పేరు (ఐచ్ఛికం)",
+    addMemberBtn: "+ కుటుంబ సభ్యుని జోడించండి",
+    committeeStaffTitle: "🛕 ఆలయ కమిటీ & వాలంటీర్లు",
+    committeeNameLabel: "కమిటీ సభ్యుని పేరు",
+    committeeRoleLabel: "హోదా / పదవి",
+    addCommitteeBtn: "+ కమిటీ సభ్యుని జోడించండి",
+    staffNameLabel: "సిబ్బంది / వాలంటీర్ పేరు",
+    staffRoleLabel: "సేవా విభాగం",
+    staffAreaLabel: "కేటాయించిన ప్రదేశం (ఐచ్ఛికం)",
+    addStaffBtn: "+ వాలంటీర్ / సిబ్బందిని జోడించండి",
     auditLogsTitle: "🛡️ సెక్యూరిటీ ఆడిట్ లాగ్స్ (Audit Logs)",
     refreshAuditBtn: "🔄 ఆడిట్ లాగ్స్ రిఫ్రెష్ చేయండి",
+    remindersTitle: "📋 పంపిన రిమైండర్ల హిస్టరీ (Reminder Logs)",
+    refreshRemindersBtn: "🔄 రిమైండర్ లాగ్స్ రిఫ్రెష్ చేయండి",
     totalBalanceLabel: "ప్రస్తుత ఆలయ నిల్వ (బ్యాంక్ + నగదు)",
     housesPaidLabel: "చెల్లించిన ఇళ్లు",
     housesPendingLabel: "బాకీ ఉన్న ఇళ్లు",
@@ -163,6 +195,7 @@ const I18N = {
     r1RecentPaymentsTitle: "📜 ఇటీవలి విరాళాలు (తేదీ & సమయం)",
     resetTestTitle: "🗑️ టెస్ట్ డేటా క్లియర్ చేయండి",
     resetTestDesc: "అన్ని ఇళ్లు, విరాళాలు, ఖర్చులు మరియు కార్యక్రమాలను క్లియర్ చేయండి. PIN మరియు UPI QR సెట్టింగ్స్ భద్రంగా ఉంటాయి.",
+    downloadBackupBtn: "💾 పూర్తి బ్యాకప్ డౌన్‌లోడ్ (JSON)",
     resetTestBtn: "🗑️ టెస్ట్ డేటా క్లియర్ చేయండి (PIN అవసరం)",
     r1PostEventTitle: "🪔 పూజ / భజన కార్యక్రమం ప్రకటించండి",
     eventTitleLabel: "కార్యక్రమం పేరు (ఇంగ్లీష్)",
@@ -180,6 +213,7 @@ const I18N = {
     whyLabel: "వివరాలు (కారణం)",
     billPhotoUploadLabel: "బిల్లు ఫోటో అప్‌లోడ్",
     billUrlLabel: "లేదా బిల్లు ఫోటో URL",
+    categoryLabel: "విభాగం / Category (ఐచ్ఛికం)",
     passBillBtn: "ఖర్చు సేవ్ చేసి నిల్వ అప్‌డేట్ చేయండి",
   },
 };
@@ -195,8 +229,13 @@ const state = {
   dashboard: null,
   payments: [],
   expenses: [],
+  expenseCategories: [],
   events: [],
   auditLogs: [],
+  reminders: [],
+  devotees: [],
+  committees: [],
+  staff: [],
   newlyPublishedEvent: null,
   dialerStatus: null,
   gallery: JSON.parse(localStorage.getItem(GALLERY_STORAGE_KEY) || "[]"),
@@ -276,12 +315,16 @@ function applyLanguage() {
   });
   $("langToggle").textContent = state.lang === "en" ? "తెలుగు / EN" : "EN / తెలుగు";
   renderHouses();
+  populateExpenseCategorySelect();
   renderPayments();
   renderAutoDialerQueue();
   renderEventsSmsList();
   renderNewEventSmsBanner();
   renderDevoteesDirectory();
+  renderDevoteeMembers();
+  renderCommitteesAndStaff();
   renderAuditLogs();
+  renderReminders();
   renderGallery();
 }
 
@@ -304,23 +347,38 @@ function updateGateUI() {
 async function loadAllData() {
   if (!state.unlocked) return;
   try {
-    const [dash, housesRes, payRes, expRes, dialerRes, upiCfg, evRes, auditRes] = await Promise.all([
+    const [dash, housesRes, payRes, expRes, catRes, dialerRes, upiCfg, evRes, auditRes, remRes, devRes, comRes, stRes, galRes] = await Promise.all([
       apiFetch("/api/dashboard?role=role1"),
       apiFetch("/api/houses"),
       apiFetch("/api/payments?limit=50"),
       apiFetch("/api/expenses").catch(() => ({ expenses: [] })),
+      apiFetch("/api/expense-categories").catch(() => ({ categories: [] })),
       apiFetch("/api/auto-dialer/status"),
       apiFetch("/api/upi-config").catch(() => null),
       apiFetch("/api/events").catch(() => ({ events: [] })),
       apiFetch("/api/audit-logs").catch(() => ({ logs: [] })),
+      apiFetch("/api/reminders").catch(() => ({ reminders: [] })),
+      apiFetch("/api/devotees").catch(() => ({ devotees: [] })),
+      apiFetch("/api/committees").catch(() => ({ committees: [] })),
+      apiFetch("/api/staff").catch(() => ({ staff: [] })),
+      apiFetch("/api/gallery").catch(() => null),
     ]);
     state.dashboard = dash;
     state.houses = housesRes.houses || [];
     state.payments = payRes.payments || [];
     state.expenses = (expRes && expRes.expenses) || [];
+    state.expenseCategories = (catRes && catRes.categories) || [];
     state.dialerStatus = dialerRes || null;
     state.events = (evRes && evRes.events) || [];
     state.auditLogs = (auditRes && auditRes.logs) || [];
+    state.reminders = (remRes && remRes.reminders) || [];
+    state.devotees = (devRes && devRes.devotees) || [];
+    state.committees = (comRes && comRes.committees) || [];
+    state.staff = (stRes && stRes.staff) || [];
+    if (galRes && Array.isArray(galRes.photos)) {
+      state.gallery = galRes.photos;
+      localStorage.setItem(GALLERY_STORAGE_KEY, JSON.stringify(state.gallery));
+    }
 
     localStorage.setItem(SHARED_HOUSES_KEY, JSON.stringify(state.houses));
     localStorage.setItem(SHARED_PAYMENTS_KEY, JSON.stringify(state.payments));
@@ -336,21 +394,30 @@ async function loadAllData() {
     state.expenses = [];
     state.events = [];
     state.auditLogs = [];
+    state.reminders = [];
+    state.devotees = [];
+    state.committees = [];
+    state.staff = [];
     state.dialerStatus = null;
     showToast(`Database unavailable: ${err.message}`);
   }
 
   renderDashboard();
   populateRole1HouseSelect();
+  populateExpenseCategorySelect();
   renderHouses();
   renderAutoDialerQueue();
+  populateExpenseCategorySelect();
   renderPayments();
   renderPendingUpiConfirmations();
   renderExpenses();
   renderEventsSmsList();
   renderNewEventSmsBanner();
   renderDevoteesDirectory();
+  renderDevoteeMembers();
+  renderCommitteesAndStaff();
   renderAuditLogs();
+  renderReminders();
   renderGallery();
 }
 
@@ -386,19 +453,28 @@ function renderDashboard() {
 
 function populateRole1HouseSelect() {
   const r1Sel = $("r1HouseSelect");
+  const dmSel = $("dmHouseSelect");
   const prevR1 = r1Sel.value;
+  const prevDm = dmSel ? dmSel.value : "";
   if (!state.houses.length) {
-    r1Sel.innerHTML = `<option value="">-- No houses registered yet --</option>`;
+    const emptyOpt = `<option value="">-- No houses registered yet --</option>`;
+    r1Sel.innerHTML = emptyOpt;
+    if (dmSel) dmSel.innerHTML = emptyOpt;
     syncRole1HouseEditor();
     return;
   }
-  r1Sel.innerHTML = state.houses
+  const optsHtml = state.houses
     .map((h) => {
       const name = state.lang === "te" ? h.resident_name_te || h.resident_name : h.resident_name;
       return `<option value="${h.house_number}">${h.house_code} — ${name} (${h.status.toUpperCase()})</option>`;
     })
     .join("");
+  r1Sel.innerHTML = optsHtml;
   if (prevR1) r1Sel.value = prevR1;
+  if (dmSel) {
+    dmSel.innerHTML = optsHtml;
+    if (prevDm) dmSel.value = prevDm;
+  }
   syncRole1HouseEditor();
 }
 
@@ -452,6 +528,7 @@ function extractUniqueIndianRecipients(items) {
       seen.add(formatted);
       result.push({
         phone: formatted,
+        house_number: item.house_number || null,
         house_code: item.house_code || (item.house_number ? `H-${String(item.house_number).padStart(3, "0")}` : ""),
         resident_name: item.resident_name_te || item.resident_name || "",
       });
@@ -544,6 +621,14 @@ function ensureSmsBatchModalListeners() {
     const link = e.target.closest(".sms-batch-open-link");
     if (!link) return;
     const phone = link.getAttribute("data-batch-phone");
+    const hnum = Number(link.getAttribute("data-house-number") || 0);
+    if (hnum > 0 && state.unlocked) {
+      apiFetch("/api/reminders/log-sms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ house_number: hnum, mode: "batch_sms" }),
+      }).catch(() => {});
+    }
     if (phone) {
       smsBatchState.openedPhones.add(phone);
       renderSmsBatchModal();
@@ -598,7 +683,7 @@ function renderSmsBatchModal() {
             <span class="badge ${isOpened ? "badge-paid" : "badge-pending"}">${
         isOpened ? openedBadge : readyBadge
       }</span>
-            <a href="${href}" data-batch-phone="${r.phone}" class="btn ${
+            <a href="${href}" data-batch-phone="${r.phone}" data-house-number="${r.house_number || ""}" class="btn ${
         isOpened ? "btn-outline" : "btn-primary"
       } btn-sm sms-batch-open-link" style="text-decoration:none;min-height:38px;padding:6px 12px;">💬 ${
         isOpened ? reopenLabel : openLabel
@@ -715,6 +800,22 @@ function resolveBillUrl(url) {
   return url.startsWith("/uploads/") ? `${API_BASE}${url}` : url;
 }
 
+function populateExpenseCategorySelect() {
+  const sel = $("pBillCategory");
+  if (!sel) return;
+  const prev = sel.value;
+  const defaultOpt = state.lang === "te" ? "-- విభాగం ఎంచుకోండి (ఐచ్ఛికం) --" : "-- Select Category (Optional) --";
+  sel.innerHTML =
+    `<option value="">${defaultOpt}</option>` +
+    (state.expenseCategories || [])
+      .map((c) => {
+        const label = state.lang === "te" ? c.name_te || c.name : c.name;
+        return `<option value="${c.id}">${label}</option>`;
+      })
+      .join("");
+  if (prev) sel.value = prev;
+}
+
 function renderExpenses() {
   const el = $("r1ExpensesList");
   if (!el) return;
@@ -729,6 +830,10 @@ function renderExpenses() {
       const where = state.lang === "te" ? e.where_it_went_te || e.where_it_went : e.where_it_went;
       const why = state.lang === "te" ? e.why_te || e.why : e.why;
       const desc = why && why !== where ? `<div style="font-size:0.86rem;color:var(--muted);">${why}</div>` : "";
+      const catLabel = state.lang === "te" ? e.category_name_te || e.category_name : e.category_name;
+      const catBadge = catLabel
+        ? `<span class="badge badge-advance" style="margin-bottom:4px;">🏷️ ${catLabel}</span>`
+        : "";
       const billHref = resolveBillUrl(e.bill_url);
       const isPdf = billHref && billHref.toLowerCase().endsWith(".pdf");
       const billHtml = billHref
@@ -740,7 +845,8 @@ function renderExpenses() {
         <div class="list-card">
           <div class="list-card-top">
             <div>
-              <strong>${where}</strong>
+              ${catBadge}
+              <div><strong>${where}</strong></div>
               ${desc}
               <div style="font-size:0.82rem;color:var(--primary-dark);font-weight:700;margin-top:2px;">🕒 ${formatDateTime(e.created_at)}</div>
               ${billHtml}
@@ -819,7 +925,7 @@ function renderPayments() {
                 <div>
                   ${stBadge}
                   <div><strong>${p.house_code} — ${name}</strong></div>
-                  <div style="font-size:0.86rem;color:var(--muted);">${modeLabel} • ${p.notes || ""}</div>
+                  <div style="font-size:0.86rem;color:var(--muted);">${modeLabel}${p.receipt_number ? ` • Receipt #: ${p.receipt_number}` : ""} • ${p.notes || ""}</div>
                   <div style="font-size:0.82rem;color:var(--primary-dark);font-weight:700;margin-top:2px;">🕒 ${formatDateTime(p.created_at)}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;">
@@ -932,7 +1038,7 @@ function renderAutoDialerQueue() {
           <td style="padding:6px 4px;"><strong>${item.house_id}</strong></td>
           <td style="padding:6px 4px;">${formatPhoneForSms(item.receiver_phone) || item.receiver_phone}</td>
           <td style="padding:6px 4px;text-align:right;white-space:nowrap;">
-            <a href="${smsHref}" class="btn btn-primary btn-sm" style="min-height:32px;padding:4px 10px;font-size:0.8rem;text-decoration:none;">💬 ${sendSmsLabel}</a>
+            <a href="${smsHref}" data-house-number="${item.house_number}" class="btn btn-primary btn-sm sms-queue-send-link" style="min-height:32px;padding:4px 10px;font-size:0.8rem;text-decoration:none;">💬 ${sendSmsLabel}</a>
           </td>
         </tr>
       `;
@@ -1062,6 +1168,84 @@ function renderDevoteesDirectory() {
   });
 }
 
+function renderDevoteeMembers() {
+  const el = $("r1DevoteeMembersList");
+  if (!el) return;
+  if (!state.devotees || !state.devotees.length) {
+    el.innerHTML = `<p style="color:var(--muted);margin:0;">${
+      state.lang === "te" ? "ఇంకా కుటుంబ సభ్యులు నమోదు కాలేదు." : "No family members added yet."
+    }</p>`;
+    return;
+  }
+  const delLabel = state.lang === "te" ? "తొలగించు" : "Delete";
+  el.innerHTML = state.devotees
+    .map((d) => {
+      const name = state.lang === "te" ? d.full_name_te || d.full_name : d.full_name;
+      const houseCode = `H-${String(d.house_number).padStart(3, "0")}`;
+      return `
+        <div class="list-card">
+          <div class="list-card-top">
+            <div>
+              <strong>${houseCode} — ${name}</strong>
+              <div style="font-size:0.84rem;color:var(--muted);">${d.relation || "Member"}${d.phone ? ` • 📞 ${d.phone}` : ""}</div>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm delete-devotee-btn" data-id="${d.id}" style="min-height:32px;padding:4px 10px;font-size:0.78rem;border-color:#fca5a5;color:#b91c1c;">🗑 ${delLabel}</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderCommitteesAndStaff() {
+  const delLabel = state.lang === "te" ? "తొలగించు" : "Delete";
+  const cEl = $("r1CommitteeList");
+  if (cEl) {
+    cEl.innerHTML = !state.committees || !state.committees.length
+      ? `<p style="color:var(--muted);margin:0;">${
+          state.lang === "te" ? "కమిటీ సభ్యులు ఇంకా లేరు." : "No committee members added yet."
+        }</p>`
+      : state.committees
+          .map(
+            (c) => `
+          <div class="list-card">
+            <div class="list-card-top">
+              <div>
+                <strong>${c.name}</strong>
+                <div style="font-size:0.84rem;color:var(--muted);">${c.role_title}${c.phone ? ` • 📞 ${c.phone}` : ""}</div>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm delete-committee-btn" data-id="${c.id}" style="min-height:32px;padding:4px 10px;font-size:0.78rem;border-color:#fca5a5;color:#b91c1c;">🗑 ${delLabel}</button>
+            </div>
+          </div>
+        `
+          )
+          .join("");
+  }
+
+  const sEl = $("r1StaffList");
+  if (sEl) {
+    sEl.innerHTML = !state.staff || !state.staff.length
+      ? `<p style="color:var(--muted);margin:0;">${
+          state.lang === "te" ? "సిబ్బంది / వాలంటీర్లు ఇంకా లేరు." : "No staff or volunteers added yet."
+        }</p>`
+      : state.staff
+          .map(
+            (s) => `
+          <div class="list-card">
+            <div class="list-card-top">
+              <div>
+                <strong>${s.name}</strong>
+                <div style="font-size:0.84rem;color:var(--muted);">${s.role_type}${s.assigned_area ? ` • 📍 ${s.assigned_area}` : ""}${s.phone ? ` • 📞 ${s.phone}` : ""}</div>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm delete-staff-btn" data-id="${s.id}" style="min-height:32px;padding:4px 10px;font-size:0.78rem;border-color:#fca5a5;color:#b91c1c;">🗑 ${delLabel}</button>
+            </div>
+          </div>
+        `
+          )
+          .join("");
+  }
+}
+
 function renderAuditLogs() {
   const el = $("r1AuditLogsList");
   if (!el) return;
@@ -1089,6 +1273,33 @@ function renderAuditLogs() {
     .join("");
 }
 
+function renderReminders() {
+  const el = $("r1RemindersList");
+  if (!el) return;
+  if (!state.reminders || !state.reminders.length) {
+    el.innerHTML = `<p style="color:var(--muted);margin:0;">${
+      state.lang === "te" ? "ఇంకా రిమైండర్ లాగ్స్ లేవు." : "No reminders logged yet."
+    }</p>`;
+    return;
+  }
+  el.innerHTML = state.reminders
+    .map(
+      (r) => `
+      <div class="list-card" style="padding:10px 12px;">
+        <div class="list-card-top">
+          <div>
+            <strong>${r.house_code || `H-${String(r.house_number).padStart(3, "0")}`}</strong>
+            <span class="badge badge-advance" style="margin-left:6px;">${r.mode || "direct_sms"}</span>
+            <div style="font-size:0.84rem;color:var(--muted);">${r.phone || ""}</div>
+            <div style="font-size:0.78rem;color:var(--primary-dark);font-weight:700;margin-top:2px;">🕒 ${formatDateTime(r.created_at)}</div>
+          </div>
+        </div>
+      </div>
+    `
+    )
+    .join("");
+}
+
 function renderGallery() {
   const grid = $("r1GalleryGrid");
   if (!grid) return;
@@ -1100,13 +1311,14 @@ function renderGallery() {
   }
   grid.innerHTML = state.gallery
     .map((item, idx) => {
-      const src = item.url.startsWith("/uploads/") ? `${API_BASE}${item.url}` : item.url;
+      const rawUrl = item.image_url || item.url || "";
+      const src = rawUrl.startsWith("/uploads/") ? `${API_BASE}${rawUrl}` : rawUrl;
       return `
         <div class="gallery-item">
           <img src="${src}" alt="${item.caption || "Temple Photo"}" />
           <div style="padding:6px;display:flex;justify-content:space-between;align-items:center;gap:4px;">
             <small style="font-size:0.75rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${item.caption || "Mana Gudi"}</small>
-            <button type="button" class="btn btn-outline btn-sm gallery-del-btn" data-idx="${idx}" style="min-height:26px;padding:2px 6px;font-size:0.72rem;">✕</button>
+            <button type="button" class="btn btn-outline btn-sm gallery-del-btn" data-id="${item.id || ""}" data-idx="${idx}" style="min-height:26px;padding:2px 6px;font-size:0.72rem;">✕</button>
           </div>
         </div>
       `;
@@ -1114,10 +1326,20 @@ function renderGallery() {
     .join("");
 
   grid.querySelectorAll(".gallery-del-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
+      const pid = btn.dataset.id;
+      if (pid && state.unlocked) {
+        try {
+          await apiFetch(`/api/gallery/${encodeURIComponent(pid)}`, { method: "DELETE" });
+        } catch (err) {
+          showToast(err.message);
+          return;
+        }
+      }
       state.gallery.splice(Number(btn.dataset.idx), 1);
       localStorage.setItem(GALLERY_STORAGE_KEY, JSON.stringify(state.gallery));
       renderGallery();
+      showToast(state.lang === "te" ? "ఫోటో తొలగించబడింది" : "Photo removed");
     });
   });
 }
@@ -1219,6 +1441,30 @@ function initHandlers() {
       } catch (err) {
         btn.disabled = false;
         showToast(err.message);
+      }
+    });
+  }
+
+  if ($("downloadBackupBtn")) {
+    $("downloadBackupBtn").addEventListener("click", async () => {
+      if (!state.unlocked) return;
+      try {
+        $("downloadBackupBtn").disabled = true;
+        const snapshot = await apiFetch("/api/admin/export-backup");
+        const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `mana_gudi_backup_${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(state.lang === "te" ? "బ్యాకప్ JSON డౌన్‌లోడ్ అయింది!" : "Full backup JSON downloaded!");
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        $("downloadBackupBtn").disabled = false;
       }
     });
   }
@@ -1366,6 +1612,161 @@ function initHandlers() {
     }
   });
 
+  if ($("devoteeMemberForm")) {
+    $("devoteeMemberForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!state.unlocked) return;
+      const houseNum = Number($("dmHouseSelect").value || 0);
+      if (!houseNum || houseNum < 1) {
+        showToast(state.lang === "te" ? "దయచేసి ఇల్లు ఎంచుకోండి" : "Please select a house first");
+        return;
+      }
+      try {
+        await apiFetch("/api/devotees", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            house_number: houseNum,
+            full_name: $("dmFullName").value.trim(),
+            full_name_te: $("dmFullNameTe").value.trim(),
+            relation: $("dmRelation").value.trim() || "Member",
+            phone: $("dmPhone").value.trim(),
+          }),
+        });
+        e.target.reset();
+        $("dmRelation").value = "Member";
+        showToast(state.lang === "te" ? "కుటుంబ సభ్యులు జోడించబడ్డారు!" : "Family member added!");
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+  }
+
+  if ($("r1DevoteeMembersList")) {
+    $("r1DevoteeMembersList").addEventListener("click", async (e) => {
+      const btn = e.target.closest(".delete-devotee-btn");
+      if (!btn || !state.unlocked) return;
+      if (!window.confirm(state.lang === "te" ? "ఈ సభ్యుని తొలగించాలా?" : "Delete this family member?")) return;
+      try {
+        await apiFetch(`/api/devotees/${encodeURIComponent(btn.dataset.id)}`, { method: "DELETE" });
+        showToast(state.lang === "te" ? "సభ్యులు తొలగించబడ్డారు" : "Family member deleted");
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+  }
+
+  if ($("committeeForm")) {
+    $("committeeForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!state.unlocked) return;
+      try {
+        await apiFetch("/api/committees", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: $("cmName").value.trim(),
+            role_title: $("cmRoleTitle").value.trim(),
+            phone: $("cmPhone").value.trim(),
+          }),
+        });
+        e.target.reset();
+        showToast(state.lang === "te" ? "కమిటీ సభ్యులు జోడించబడ్డారు!" : "Committee member added!");
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+  }
+
+  if ($("r1CommitteeList")) {
+    $("r1CommitteeList").addEventListener("click", async (e) => {
+      const btn = e.target.closest(".delete-committee-btn");
+      if (!btn || !state.unlocked) return;
+      if (!window.confirm(state.lang === "te" ? "కమిటీ సభ్యుని తొలగించాలా?" : "Delete this committee member?")) return;
+      try {
+        await apiFetch(`/api/committees/${encodeURIComponent(btn.dataset.id)}`, { method: "DELETE" });
+        showToast(state.lang === "te" ? "కమిటీ సభ్యులు తొలగించబడ్డారు" : "Committee member deleted");
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+  }
+
+  if ($("staffForm")) {
+    $("staffForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!state.unlocked) return;
+      try {
+        await apiFetch("/api/staff", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: $("stName").value.trim(),
+            role_type: $("stRoleType").value.trim(),
+            phone: $("stPhone").value.trim(),
+            assigned_area: $("stArea").value.trim(),
+          }),
+        });
+        e.target.reset();
+        showToast(state.lang === "te" ? "సిబ్బంది / వాలంటీర్ జోడించబడ్డారు!" : "Staff/volunteer added!");
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+  }
+
+  if ($("r1StaffList")) {
+    $("r1StaffList").addEventListener("click", async (e) => {
+      const btn = e.target.closest(".delete-staff-btn");
+      if (!btn || !state.unlocked) return;
+      if (!window.confirm(state.lang === "te" ? "వాలంటీర్‌ను తొలగించాలా?" : "Delete this staff/volunteer?")) return;
+      try {
+        await apiFetch(`/api/staff/${encodeURIComponent(btn.dataset.id)}`, { method: "DELETE" });
+        showToast(state.lang === "te" ? "వాలంటీర్ తొలగించబడ్డారు" : "Staff/volunteer deleted");
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+  }
+
+  if ($("refreshRemindersBtn")) {
+    $("refreshRemindersBtn").addEventListener("click", async () => {
+      if (!state.unlocked) return;
+      try {
+        $("refreshRemindersBtn").disabled = true;
+        const res = await apiFetch("/api/reminders");
+        state.reminders = (res && res.reminders) || [];
+        renderReminders();
+        showToast(state.lang === "te" ? "రిమైండర్ లాగ్స్ అప్‌డేట్ అయ్యాయి!" : "Reminder logs refreshed!");
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        $("refreshRemindersBtn").disabled = false;
+      }
+    });
+  }
+
+  if ($("smsQueueBody")) {
+    $("smsQueueBody").addEventListener("click", (e) => {
+      const link = e.target.closest(".sms-queue-send-link");
+      if (!link || !state.unlocked) return;
+      const hnum = Number(link.getAttribute("data-house-number") || 0);
+      if (hnum > 0) {
+        apiFetch("/api/reminders/log-sms", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ house_number: hnum, mode: "direct_sms" }),
+        }).catch(() => {});
+      }
+    });
+  }
+
   if ($("refreshAuditLogsBtn")) {
     $("refreshAuditLogsBtn").addEventListener("click", async () => {
       if (!state.unlocked) return;
@@ -1455,6 +1856,7 @@ function initHandlers() {
     try {
       const billUrl = $("pBillFile") ? await uploadOptionalBill($("pBillFile")) : "";
       const whyVal = ($("pBillWhy") && $("pBillWhy").value.trim()) || workReason;
+      const catRaw = $("pBillCategory") ? $("pBillCategory").value : "";
       const expRes = await apiFetch("/api/expenses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1464,6 +1866,7 @@ function initHandlers() {
           why: whyVal,
           source: "cash",
           bill_url: billUrl,
+          category_id: catRaw ? Number(catRaw) : null,
           status: "logged",
           submitted_by: "Temple Organizer",
           logged_by: "Temple Organizer",
@@ -1544,7 +1947,16 @@ function initHandlers() {
       } catch (_) {}
 
       if (url) {
-        state.gallery.unshift({ url, caption, created_at: new Date().toISOString() });
+        let savedPhoto = { image_url: url, url, caption, created_at: new Date().toISOString() };
+        try {
+          const galRes = await apiFetch("/api/gallery", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ image_url: url, caption }),
+          });
+          if (galRes && galRes.photo) savedPhoto = galRes.photo;
+        } catch (_) {}
+        state.gallery.unshift(savedPhoto);
         localStorage.setItem(GALLERY_STORAGE_KEY, JSON.stringify(state.gallery));
         e.target.reset();
         renderGallery();

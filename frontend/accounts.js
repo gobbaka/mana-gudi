@@ -48,6 +48,8 @@ const I18N = {
     amountLabel: "Amount (₹)",
     paidFromLabel: "Paid From",
     dateLabel: "Date",
+    categoryLabel: "Category / విభాగం (Optional)",
+    exportCsvBtn: "📥 Export CSV",
     whyLabel: "Notes / Purpose",
     billPhotoUploadLabel: "Upload Bill Photo (Optional)",
     billUrlLabel: "Or Bill Photo URL",
@@ -58,6 +60,7 @@ const I18N = {
     filterExpense: "Expense",
     closeBtn: "Close",
     receiptTitle: "🛕 Mana Gudi — Monthly Financial Summary",
+    selectMonthLabel: "Select Month",
     printBtn: "🖨 Print / Save PDF",
   },
   te: {
@@ -88,6 +91,8 @@ const I18N = {
     amountLabel: "మొత్తం (₹)",
     paidFromLabel: "చెల్లించిన ఖాతా",
     dateLabel: "తేదీ",
+    categoryLabel: "విభాగం / Category (ఐచ్ఛికం)",
+    exportCsvBtn: "📥 CSV డౌన్‌లోడ్",
     whyLabel: "వివరాలు / కారణం",
     billPhotoUploadLabel: "బిల్లు ఫోటో అప్‌లోడ్",
     billUrlLabel: "లేదా బిల్లు ఫోటో URL",
@@ -98,6 +103,7 @@ const I18N = {
     filterExpense: "ఖర్చు",
     closeBtn: "మూసివేయండి",
     receiptTitle: "🛕 మన గుడి — నెలవారీ ఆర్థిక నివేదిక",
+    selectMonthLabel: "నెల ఎంచుకోండి",
     printBtn: "🖨 ప్రింట్ / PDF సేవ్",
   },
 };
@@ -109,6 +115,7 @@ const state = {
   dashboard: null,
   payments: [],
   expenses: [],
+  expenseCategories: [],
   expenseSummary: null,
   ledgerFilter: "all",
   ledgerSearch: "",
@@ -193,14 +200,16 @@ function updateGateUI() {
 async function loadAllData() {
   if (!state.unlocked) return;
   try {
-    const [dash, payRes, expRes] = await Promise.all([
+    const [dash, payRes, expRes, catRes] = await Promise.all([
       apiFetch("/api/dashboard?role=role2"),
       apiFetch("/api/payments?limit=100"),
       apiFetch("/api/expenses"),
+      apiFetch("/api/expense-categories").catch(() => ({ categories: [] })),
     ]);
     state.dashboard = dash;
     state.payments = payRes.payments || [];
     state.expenses = expRes.expenses || [];
+    state.expenseCategories = (catRes && catRes.categories) || [];
     state.expenseSummary = expRes.summary || {};
 
     localStorage.setItem(SHARED_PAYMENTS_KEY, JSON.stringify(state.payments));
@@ -213,6 +222,7 @@ async function loadAllData() {
     showToast(`Database unavailable: ${err.message}`);
   }
 
+  populateExpenseCategorySelect();
   renderDashboard();
   renderExpenses();
   renderPendingUpiConfirmations();
@@ -280,20 +290,34 @@ function renderPendingUpiConfirmations() {
     .join("");
 }
 
-function renderFullLedger() {
-  const el = $("fullLedgerList");
-  if (!el) return;
+function populateExpenseCategorySelect() {
+  const sel = $("exCategory");
+  if (!sel) return;
+  const prev = sel.value;
+  const defaultOpt = state.lang === "te" ? "-- విభాగం ఎంచుకోండి (ఐచ్ఛికం) --" : "-- Select Category (Optional) --";
+  sel.innerHTML =
+    `<option value="">${defaultOpt}</option>` +
+    (state.expenseCategories || [])
+      .map((c) => {
+        const label = state.lang === "te" ? c.name_te || c.name : c.name;
+        return `<option value="${c.id}">${label}</option>`;
+      })
+      .join("");
+  if (prev) sel.value = prev;
+}
 
+function getFilteredLedgerItems() {
   const incomeItems = state.payments
     .filter((p) => !p.status || p.status === "paid")
     .map((p) => ({
-    type: "income",
-    title: `${p.house_code || ""} — ${state.lang === "te" ? p.resident_name_te || p.resident_name : p.resident_name || "Devotee"}`,
-    subtitle: `${p.payment_mode === "upi" ? "ONLINE (UPI)" : (p.payment_mode || "cash").toUpperCase()} • ${p.notes || ""}`,
-    amount: Number(p.amount || 0),
-    created_at: p.created_at || "",
-    bill_url: "",
-  }));
+      type: "income",
+      title: `${p.house_code || ""} — ${state.lang === "te" ? p.resident_name_te || p.resident_name : p.resident_name || "Devotee"}`,
+      subtitle: `${p.payment_mode === "upi" ? "ONLINE (UPI)" : (p.payment_mode || "cash").toUpperCase()}${p.receipt_number ? ` • Receipt #: ${p.receipt_number}` : ""} • ${p.notes || ""}`,
+      category: "",
+      amount: Number(p.amount || 0),
+      created_at: p.created_at || "",
+      bill_url: "",
+    }));
 
   const expenseItems = state.expenses
     .filter((e) => e.status === "logged")
@@ -301,6 +325,7 @@ function renderFullLedger() {
       type: "expense",
       title: state.lang === "te" ? e.where_it_went_te || e.where_it_went : e.where_it_went,
       subtitle: `${state.lang === "te" ? e.why_te || e.why : e.why}`,
+      category: (state.lang === "te" ? e.category_name_te || e.category_name : e.category_name) || "",
       amount: Number(e.amount || 0),
       created_at: e.created_at || "",
       bill_url: resolveBillUrl(e.bill_url),
@@ -311,11 +336,22 @@ function renderFullLedger() {
   );
 
   const q = state.ledgerSearch.toLowerCase();
-  const filtered = combined.filter((item) => {
+  return combined.filter((item) => {
     if (state.ledgerFilter !== "all" && item.type !== state.ledgerFilter) return false;
     if (!q) return true;
-    return item.title.toLowerCase().includes(q) || item.subtitle.toLowerCase().includes(q);
+    return (
+      item.title.toLowerCase().includes(q) ||
+      item.subtitle.toLowerCase().includes(q) ||
+      item.category.toLowerCase().includes(q)
+    );
   });
+}
+
+function renderFullLedger() {
+  const el = $("fullLedgerList");
+  if (!el) return;
+
+  const filtered = getFilteredLedgerItems();
 
   if (!filtered.length) {
     el.innerHTML = `<p style="color:var(--muted);margin:0;">${
@@ -331,11 +367,14 @@ function renderFullLedger() {
       const typeLabel = isIncome ? (state.lang === "te" ? "ఆదాయం" : "INCOME") : state.lang === "te" ? "ఖర్చు" : "EXPENSE";
       const amtColor = isIncome ? "var(--paid-text)" : "var(--pend-text)";
       const sign = isIncome ? "+" : "-";
+      const catBadge = item.category
+        ? `<span class="badge badge-advance" style="margin-left:4px;margin-bottom:4px;">🏷️ ${item.category}</span>`
+        : "";
       return `
         <div class="list-card">
           <div class="list-card-top">
             <div>
-              <span class="badge ${badgeCls}" style="margin-bottom:4px;">${typeLabel}</span>
+              <span class="badge ${badgeCls}" style="margin-bottom:4px;">${typeLabel}</span>${catBadge}
               <div><strong>${item.title}</strong></div>
               <div style="font-size:0.86rem;color:var(--muted);">${item.subtitle}</div>
               <div style="font-size:0.82rem;color:var(--primary-dark);font-weight:700;margin-top:2px;">🕒 ${formatDateTime(item.created_at)}</div>
@@ -355,6 +394,38 @@ function renderFullLedger() {
     .join("");
 }
 
+function exportLedgerCsv() {
+  const items = getFilteredLedgerItems();
+  if (!items.length) {
+    showToast(state.lang === "te" ? "ఎగుమతి చేయడానికి లావాదేవీలు లేవు" : "No ledger entries to export");
+    return;
+  }
+  const csvEscape = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+  const headers = ["Type", "Title", "Category", "Details", "Amount_INR", "DateTime_ISO"];
+  const rows = items.map((i) =>
+    [
+      i.type.toUpperCase(),
+      i.title,
+      i.category,
+      i.subtitle,
+      i.type === "income" ? i.amount : -i.amount,
+      i.created_at,
+    ]
+      .map(csvEscape)
+      .join(",")
+  );
+  const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\r\n");
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `mana-gudi-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 async function uploadOptionalBill(fileInput) {
   if (!fileInput.files || fileInput.files.length === 0) return "";
   const fd = new FormData();
@@ -363,36 +434,61 @@ async function uploadOptionalBill(fileInput) {
   return res.bill_url || "";
 }
 
-function openMonthlyReceipt() {
-  const d = state.dashboard || {};
-  const sum = state.expenseSummary || {};
-  const logged = state.expenses.filter((e) => e.status === "logged");
+async function openMonthlyReceipt() {
+  const monthInput = $("receiptMonthInput");
+  const defaultMonth = new Date().toISOString().slice(0, 7);
+  if (monthInput && !monthInput.value) {
+    monthInput.value = defaultMonth;
+  }
+  const selectedMonth = (monthInput && monthInput.value) || defaultMonth;
+
+  let rep = null;
+  try {
+    rep = await apiFetch(`/api/reports/monthly?month=${encodeURIComponent(selectedMonth)}`);
+  } catch (err) {
+    showToast(err.message);
+    return;
+  }
+
+  const logged = rep.expenses || [];
+  const breakdownHtml =
+    rep.category_breakdown && rep.category_breakdown.length
+      ? `<div style="margin-top:8px;font-size:0.86rem;"><strong>Categories:</strong> ${rep.category_breakdown
+          .map((c) => `${state.lang === "te" ? c.category_name_te || c.category_name : c.category_name}: ${formatINR(c.total)}`)
+          .join(" • ")}</div>`
+      : "";
 
   $("receiptBody").innerHTML = `
     <div style="border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px;background:#fffbeb;">
-      <div><strong>Total Collected:</strong> ${formatINR(d.total_collected)} (Cash: ${formatINR(d.cash_collected)}, UPI: ${formatINR(d.upi_collected)})</div>
-      <div><strong>Total Expenses:</strong> ${formatINR(sum.grand_total)} (Cash: ${formatINR(sum.cash_total)}, Bank: ${formatINR(sum.bank_total)})</div>
-      <div style="font-size:1.1rem;margin-top:6px;"><strong>Net Balance: ${formatINR(d.total_balance)}</strong> (Cash: ${formatINR(d.cash_in_hand)}, Bank: ${formatINR(d.bank_balance)})</div>
+      <div style="font-weight:800;color:var(--primary-dark);margin-bottom:4px;">📅 Month: ${rep.month}</div>
+      <div><strong>Total Collected (${rep.paid_payments_count}):</strong> ${formatINR(rep.total_collected)} (Cash: ${formatINR(rep.cash_collected)}, UPI: ${formatINR(rep.upi_collected)})</div>
+      <div><strong>Total Expenses (${rep.logged_expenses_count}):</strong> ${formatINR(rep.total_expenses)}</div>
+      <div style="font-size:1.1rem;margin-top:6px;"><strong>Net Month Balance: ${formatINR(rep.net_month_balance)}</strong></div>
+      ${breakdownHtml}
     </div>
     <table style="width:100%;border-collapse:collapse;font-size:0.9rem;">
       <thead>
         <tr style="border-bottom:2px solid var(--border);text-align:left;">
           <th style="padding:6px 4px;">Where it went</th>
-          <th style="padding:6px 4px;">Source</th>
+          <th style="padding:6px 4px;">Category</th>
           <th style="padding:6px 4px;text-align:right;">Amount</th>
         </tr>
       </thead>
       <tbody>
-        ${logged
-          .map(
-            (e) => `
+        ${
+          logged.length
+            ? logged
+                .map(
+                  (e) => `
           <tr style="border-bottom:1px solid var(--border);">
-            <td style="padding:6px 4px;"><strong>${e.where_it_went}</strong><br><small style="color:var(--muted);">${e.why}</small></td>
-            <td style="padding:6px 4px;">${e.source.toUpperCase()}</td>
+            <td style="padding:6px 4px;"><strong>${e.where_it_went}</strong><br><small style="color:var(--muted);">${e.why || ""}</small></td>
+            <td style="padding:6px 4px;">${(state.lang === "te" ? e.category_name_te || e.category_name : e.category_name) || "—"}</td>
             <td style="padding:6px 4px;text-align:right;font-weight:700;">${formatINR(e.amount)}</td>
           </tr>`
-          )
-          .join("")}
+                )
+                .join("")
+            : `<tr><td colspan="3" style="padding:10px 4px;color:var(--muted);">No expenses in ${rep.month}.</td></tr>`
+        }
       </tbody>
     </table>
   `;
@@ -451,6 +547,7 @@ function initHandlers() {
       return;
     }
     try {
+      const catRaw = $("exCategory") ? $("exCategory").value : "";
       await apiFetch("/api/expenses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -460,6 +557,7 @@ function initHandlers() {
           why: workReason,
           source: "cash",
           month_key: monthKey,
+          category_id: catRaw ? Number(catRaw) : null,
           status: "logged",
           logged_by: "Account Writer",
         }),
@@ -512,6 +610,12 @@ function initHandlers() {
     });
   });
 
+  if ($("exportLedgerCsvBtn")) {
+    $("exportLedgerCsvBtn").addEventListener("click", exportLedgerCsv);
+  }
+  if ($("receiptMonthInput")) {
+    $("receiptMonthInput").addEventListener("change", openMonthlyReceipt);
+  }
   $("openReceiptBtn").addEventListener("click", openMonthlyReceipt);
   $("closeReceiptBtn").addEventListener("click", () => $("receiptModal").classList.remove("open"));
 }

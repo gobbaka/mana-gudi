@@ -199,6 +199,20 @@
             </div>
           </div>
 
+          <!-- Collapsible Sent Reminder Logs -->
+          <details class="card" id="reminderLogsDetails">
+            <summary style="cursor:pointer;font-weight:800;font-size:1.02rem;color:var(--primary);display:flex;justify-content:space-between;align-items:center;list-style:none;">
+              <span data-i18n="remindersTitle">📋 Sent Reminder Logs (పంపిన రిమైండర్ల హిస్టరీ)</span>
+              <span style="font-size:0.82rem;color:var(--muted);">▼</span>
+            </summary>
+            <div style="margin-top:12px;">
+              <button type="button" id="refreshRemindersBtn" class="btn btn-outline btn-sm" style="margin-bottom:10px;" data-i18n="refreshRemindersBtn">
+                🔄 Refresh Reminder Logs
+              </button>
+              <div id="r1RemindersList" class="item-list"></div>
+            </div>
+          </details>
+
           <!-- Add Temple Expense (Immediate, With Bill Photo) -->
           <div class="card">
             <h2 class="card-title" data-i18n="r1PassBillTitle">🧾 Add Temple Expense</h2>
@@ -212,6 +226,12 @@
                   <label class="field-label" for="pBillAmount" data-i18n="amountLabel">Amount (ఖర్చు మొత్తం ₹)</label>
                   <input id="pBillAmount" type="number" min="1" required placeholder="15" />
                 </div>
+              </div>
+              <div>
+                <label class="field-label" for="pBillCategory" data-i18n="categoryLabel">Category / విభాగం (Optional)</label>
+                <select id="pBillCategory">
+                  <option value="">-- Select Category --</option>
+                </select>
               </div>
               <div class="form-grid two-col">
                 <div>
@@ -267,6 +287,9 @@
             <p style="margin:0 0 10px;font-size:0.86rem;color:#7f1d1d;" data-i18n="resetTestDesc">
               Clear all houses, payments, expenses, and events before production launch. Admin PIN &amp; UPI QR settings remain safe.
             </p>
+            <button type="button" id="downloadBackupBtn" class="btn btn-outline btn-block" style="margin-bottom:10px;border-color:#d97706;color:#92400e;background:#fffbeb;" data-i18n="downloadBackupBtn">
+              💾 Download Full Backup (JSON)
+            </button>
             <button type="button" id="resetTestDataBtn" class="btn btn-outline btn-block" style="border-color:#ef4444;color:#b91c1c;" data-i18n="resetTestBtn">
               🗑️ Reset Test Data (PIN Required)
             </button>
@@ -414,6 +437,95 @@
             <h2 class="card-title" data-i18n="devoteeDirTitle">👥 Registered Devotees &amp; Houses Directory</h2>
             <input id="devoteeSearchInput" type="text" placeholder="Search by house #, name, or phone..." style="margin-bottom:12px;" />
             <div id="devoteesDirectoryList" class="item-list"></div>
+          </div>
+
+          <!-- Family Members / Devotees Registry -->
+          <div class="card">
+            <h2 class="card-title" data-i18n="familyMembersTitle">👨‍👩‍👧‍👦 Family Members / Devotees (కుటుంబ సభ్యులు)</h2>
+            <form id="devoteeMemberForm" class="form-grid" style="margin-bottom:12px;">
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="dmHouseSelect" data-i18n="selectHouseLabel">Select House</label>
+                  <select id="dmHouseSelect" required></select>
+                </div>
+                <div>
+                  <label class="field-label" for="dmRelation" data-i18n="relationLabel">Relation</label>
+                  <input id="dmRelation" type="text" placeholder="e.g. Spouse, Son, Daughter" value="Member" />
+                </div>
+              </div>
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="dmFullName" data-i18n="memberNameLabel">Member Name</label>
+                  <input id="dmFullName" type="text" required placeholder="Full Name" />
+                </div>
+                <div>
+                  <label class="field-label" for="dmFullNameTe" data-i18n="memberNameTeLabel">Telugu Name (Optional)</label>
+                  <input id="dmFullNameTe" type="text" placeholder="తెలుగు పేరు" />
+                </div>
+              </div>
+              <div>
+                <label class="field-label" for="dmPhone" data-i18n="phoneLabel">Phone Number (Optional)</label>
+                <input id="dmPhone" type="text" placeholder="+91XXXXXXXXXX" />
+              </div>
+              <button type="submit" class="btn btn-outline btn-block" data-i18n="addMemberBtn">
+                + Add Family Member
+              </button>
+            </form>
+            <div id="r1DevoteeMembersList" class="item-list"></div>
+          </div>
+
+          <!-- Temple Committee & Volunteers -->
+          <div class="card">
+            <h2 class="card-title" data-i18n="committeeStaffTitle">🛕 Temple Committee &amp; Volunteers (కమిటీ &amp; వాలంటీర్లు)</h2>
+            <form id="committeeForm" class="form-grid" style="margin-bottom:12px;">
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="cmName" data-i18n="committeeNameLabel">Committee Member Name</label>
+                  <input id="cmName" type="text" required placeholder="e.g. Subba Rao" />
+                </div>
+                <div>
+                  <label class="field-label" for="cmRoleTitle" data-i18n="committeeRoleLabel">Role / Title</label>
+                  <input id="cmRoleTitle" type="text" required placeholder="e.g. President, Secretary" />
+                </div>
+              </div>
+              <div>
+                <label class="field-label" for="cmPhone" data-i18n="phoneLabel">Phone Number (Optional)</label>
+                <input id="cmPhone" type="text" placeholder="+91XXXXXXXXXX" />
+              </div>
+              <button type="submit" class="btn btn-outline btn-block" data-i18n="addCommitteeBtn">
+                + Add Committee Member
+              </button>
+            </form>
+            <div id="r1CommitteeList" class="item-list" style="margin-bottom:16px;"></div>
+
+            <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;" />
+
+            <form id="staffForm" class="form-grid" style="margin-bottom:12px;">
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="stName" data-i18n="staffNameLabel">Staff / Volunteer Name</label>
+                  <input id="stName" type="text" required placeholder="e.g. Krishnaiah" />
+                </div>
+                <div>
+                  <label class="field-label" for="stRoleType" data-i18n="staffRoleLabel">Role Type</label>
+                  <input id="stRoleType" type="text" required placeholder="e.g. Priest, Volunteer, Cleaner" />
+                </div>
+              </div>
+              <div class="form-grid two-col">
+                <div>
+                  <label class="field-label" for="stPhone" data-i18n="phoneLabel">Phone Number (Optional)</label>
+                  <input id="stPhone" type="text" placeholder="+91XXXXXXXXXX" />
+                </div>
+                <div>
+                  <label class="field-label" for="stArea" data-i18n="staffAreaLabel">Assigned Area (Optional)</label>
+                  <input id="stArea" type="text" placeholder="e.g. Sanctum, Annadanam Hall" />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-outline btn-block" data-i18n="addStaffBtn">
+                + Add Staff / Volunteer
+              </button>
+            </form>
+            <div id="r1StaffList" class="item-list"></div>
           </div>
 
           <!-- Collapsible Security Audit Logs -->

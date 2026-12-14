@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from database import DB_PATH, get_conn, init_db, row_to_dict
+from database import DB_PATH, generate_receipt_number, get_conn, init_db, row_to_dict
 from push_utils import get_or_create_vapid_keys, send_web_push
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -168,6 +168,7 @@ class ExpenseCreate(BaseModel):
     submitted_by: str = "Temple Organizer"
     logged_by: str = "Temple Organizer"
     month_key: Optional[str] = None
+    category_id: Optional[int] = None
 
 
 class ExpenseApprove(BaseModel):
@@ -177,6 +178,7 @@ class ExpenseApprove(BaseModel):
     source: Literal["cash", "bank"] = "cash"
     bill_url: Optional[str] = None
     logged_by: str = "Account Writer"
+    category_id: Optional[int] = None
 
 
 class EventCreate(BaseModel):
@@ -203,6 +205,51 @@ class AutoDialerCompleteRequest(BaseModel):
 class RoleLoginRequest(BaseModel):
     role: Literal["role1", "role2"]
     pin: str = Field(..., min_length=4, max_length=12)
+
+
+class DevoteeCreate(BaseModel):
+    house_number: int = Field(..., ge=1)
+    full_name: str = Field(..., min_length=2)
+    full_name_te: str = ""
+    phone: str = ""
+    relation: str = "Member"
+    is_primary: int = 0
+
+
+class CommitteeCreate(BaseModel):
+    name: str = Field(..., min_length=2)
+    role_title: str = Field(..., min_length=2)
+    phone: str = ""
+    term_start: str = ""
+    term_end: str = ""
+
+
+class StaffCreate(BaseModel):
+    name: str = Field(..., min_length=2)
+    role_type: str = Field(..., min_length=2)
+    phone: str = ""
+    assigned_area: str = ""
+
+
+class EventUpdate(BaseModel):
+    title: Optional[str] = None
+    title_te: Optional[str] = None
+    event_type: Optional[Literal["pooja", "bhajan", "festival", "annadanam"]] = None
+    event_date: Optional[str] = None
+    event_time: Optional[str] = None
+    location: Optional[str] = None
+    description: Optional[str] = None
+    description_te: Optional[str] = None
+
+
+class GalleryPhotoCreate(BaseModel):
+    image_url: str = Field(..., min_length=1)
+    caption: str = ""
+
+
+class SmsReminderLogRequest(BaseModel):
+    house_number: int = Field(..., ge=1)
+    mode: str = "direct_sms"
 
 
 # ---------- Auth & Config Routes ----------
@@ -412,7 +459,14 @@ def health_check():
             conn.close()
         return JSONResponse(
             status_code=200,
-            content={"status": "ok", "db_connected": True, "db_type": "sqlite", "database": DB_PATH.name},
+            content={
+                "status": "ok",
+                "db": "connected",
+                "version": "prd-complete-v10",
+                "db_connected": True,
+                "db_type": "sqlite",
+                "database": DB_PATH.name,
+            },
         )
     except Exception as exc:
         return JSONResponse(
@@ -645,13 +699,14 @@ def create_payment(payload: PaymentCreate):
 
         # Role 3 self-submitted UPI confirmations default to verification_pending
         pay_status = payload.status or ("verification_pending" if payload.payment_mode == "upi" else "paid")
+        receipt_num = generate_receipt_number(conn) if pay_status == "paid" else ""
 
         cur = conn.execute(
             """
             INSERT INTO payments (
                 house_number, house_code, resident_name, resident_name_te,
-                amount, payment_mode, collected_by, month_label, notes, upi_ref, status, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                amount, payment_mode, collected_by, month_label, notes, upi_ref, status, receipt_number, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 house["house_number"],
@@ -665,6 +720,7 @@ def create_payment(payload: PaymentCreate):
                 notes,
                 upi_ref_clean,
                 pay_status,
+                receipt_num,
                 now,
             ),
         )
@@ -767,7 +823,13 @@ def approve_payment(
         if (pay_row["status"] or "paid") != "verification_pending":
             raise HTTPException(status_code=409, detail="Payment is already processed")
         now = _now_iso()
-        conn.execute("UPDATE payments SET status = 'paid' WHERE id = ?", (int(payment_id),))
+        receipt_num = (pay_row["receipt_number"] or "").strip() if "receipt_number" in pay_row.keys() else ""
+        if not receipt_num:
+            receipt_num = generate_receipt_number(conn)
+        conn.execute(
+            "UPDATE payments SET status = 'paid', receipt_number = ? WHERE id = ?",
+            (receipt_num, int(payment_id)),
+        )
         conn.execute(
             """
             UPDATE houses SET
@@ -788,7 +850,7 @@ def approve_payment(
                 pay_row["house_number"],
             ),
         )
-        log_audit(conn, actor_role, "approve_payment", "payment", payment_id, f"house={pay_row['house_code']}, amount={pay_row['amount']}")
+        log_audit(conn, actor_role, "approve_payment", "payment", payment_id, f"house={pay_row['house_code']}, amount={pay_row['amount']}, receipt={receipt_num}")
         conn.commit()
         updated_pay = conn.execute("SELECT * FROM payments WHERE id = ?", (int(payment_id),)).fetchone()
         updated_house = conn.execute("SELECT * FROM houses WHERE house_number = ?", (pay_row["house_number"],)).fetchone()
@@ -858,6 +920,19 @@ def delete_payment(
 
 # ---------- Expenses & Bill Upload Routes ----------
 
+@app.get("/api/expense-categories")
+def list_expense_categories():
+    init_db()
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM expense_categories WHERE is_active = 1 ORDER BY id ASC"
+        ).fetchall()
+        return {"categories": [row_to_dict(r) for r in rows]}
+    finally:
+        conn.close()
+
+
 @app.get("/api/expenses")
 def list_expenses(
     month: Optional[str] = Query(default=None),
@@ -865,22 +940,28 @@ def list_expenses(
     role: Optional[str] = Query(default=None),
 ):
     if role == "role3":
-        return {"expenses": [], "summary": {"cash_total": 0, "bank_total": 0, "grand_total": 0, "logged_count": 0, "pending_review_count": 0}}
+        return {"expenses": [], "summary": {"cash_total": 0, "bank_total": 0, "grand_total": 0, "logged_count": 0, "pending_review_count": 0, "category_breakdown": []}}
     init_db()
     conn = get_conn()
     try:
         clauses = []
         params: list = []
         if month:
-            clauses.append("month_key = ?")
+            clauses.append("e.month_key = ?")
             params.append(month)
         if status:
-            clauses.append("status = ?")
+            clauses.append("e.status = ?")
             params.append(status)
 
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         rows = conn.execute(
-            f"SELECT * FROM expenses {where_sql} ORDER BY created_at DESC",
+            f"""
+            SELECT e.*, c.name AS category_name, c.name_te AS category_name_te
+            FROM expenses e
+            LEFT JOIN expense_categories c ON e.category_id = c.id
+            {where_sql}
+            ORDER BY e.created_at DESC
+            """,
             params,
         ).fetchall()
         items = [row_to_dict(r) for r in rows]
@@ -888,6 +969,23 @@ def list_expenses(
         cash_total = sum(e["amount"] for e in items if e.get("status") == "logged" and e.get("source") == "cash")
         bank_total = sum(e["amount"] for e in items if e.get("status") == "logged" and e.get("source") == "bank")
         pending_count = sum(1 for e in items if e.get("status") == "pending_review")
+
+        cat_map: dict[str, dict] = {}
+        for e in items:
+            if e.get("status") != "logged":
+                continue
+            cid = e.get("category_id")
+            cname = e.get("category_name") or "Uncategorized"
+            cname_te = e.get("category_name_te") or cname
+            key = str(cid) if cid is not None else "none"
+            if key not in cat_map:
+                cat_map[key] = {
+                    "category_id": cid,
+                    "category_name": cname,
+                    "category_name_te": cname_te,
+                    "total": 0,
+                }
+            cat_map[key]["total"] += int(e.get("amount") or 0)
 
         return {
             "expenses": items,
@@ -897,8 +995,33 @@ def list_expenses(
                 "grand_total": cash_total + bank_total,
                 "logged_count": sum(1 for e in items if e.get("status") == "logged"),
                 "pending_review_count": pending_count,
+                "category_breakdown": list(cat_map.values()),
             },
         }
+    finally:
+        conn.close()
+
+
+@app.get("/api/expenses/public-summary")
+def public_expense_category_summary():
+    """Public read-only aggregated category totals for logged expenses (no itemized items or receipts)."""
+    init_db()
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            """
+            SELECT e.category_id, COALESCE(c.name, 'Other') AS category_name,
+                   COALESCE(c.name_te, COALESCE(c.name, 'ఇతర ఖర్చులు')) AS category_name_te,
+                   COALESCE(SUM(e.amount), 0) AS total
+            FROM expenses e
+            LEFT JOIN expense_categories c ON e.category_id = c.id
+            WHERE e.status = 'logged'
+            GROUP BY e.category_id, category_name, category_name_te
+            ORDER BY total DESC
+            """
+        ).fetchall()
+        breakdown = [dict(r) for r in rows]
+        return {"category_breakdown": breakdown, "grand_total": sum(b["total"] for b in breakdown)}
     finally:
         conn.close()
 
@@ -919,12 +1042,20 @@ def create_expense(
 
     conn = get_conn()
     try:
+        if payload.category_id is not None:
+            cat_row = conn.execute(
+                "SELECT id FROM expense_categories WHERE id = ?",
+                (payload.category_id,),
+            ).fetchone()
+            if not cat_row:
+                raise HTTPException(status_code=400, detail="Invalid expense category ID")
+
         cur = conn.execute(
             """
             INSERT INTO expenses (
                 where_it_went, where_it_went_te, amount, why, why_te,
-                source, bill_url, status, submitted_by, logged_by, month_key, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                source, bill_url, status, submitted_by, logged_by, month_key, category_id, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 where_clean,
@@ -938,12 +1069,21 @@ def create_expense(
                 payload.submitted_by,
                 payload.logged_by,
                 month_key,
+                payload.category_id,
                 now,
             ),
         )
         log_audit(conn, actor_role, "create_expense", "expense", str(cur.lastrowid), f"where={where_clean}, amount={payload.amount}")
         conn.commit()
-        row = conn.execute("SELECT * FROM expenses WHERE id = ?", (cur.lastrowid,)).fetchone()
+        row = conn.execute(
+            """
+            SELECT e.*, c.name AS category_name, c.name_te AS category_name_te
+            FROM expenses e
+            LEFT JOIN expense_categories c ON e.category_id = c.id
+            WHERE e.id = ?
+            """,
+            (cur.lastrowid,),
+        ).fetchone()
         return {"message": "Expense saved", "expense": row_to_dict(row)}
     finally:
         conn.close()
@@ -966,6 +1106,14 @@ def approve_expense(
         if not existing:
             raise HTTPException(status_code=404, detail="Expense not found")
 
+        if payload.category_id is not None:
+            cat_row = conn.execute(
+                "SELECT id FROM expense_categories WHERE id = ?",
+                (payload.category_id,),
+            ).fetchone()
+            if not cat_row:
+                raise HTTPException(status_code=400, detail="Invalid expense category ID")
+
         updates = {"status": "logged", "source": payload.source, "logged_by": payload.logged_by}
         if payload.where_it_went:
             updates["where_it_went"] = payload.where_it_went.strip()
@@ -975,12 +1123,22 @@ def approve_expense(
             updates["why"] = payload.why.strip()
         if payload.bill_url is not None:
             updates["bill_url"] = payload.bill_url.strip()
+        if payload.category_id is not None:
+            updates["category_id"] = payload.category_id
 
         set_clause = ", ".join(f"{k} = ?" for k in updates.keys())
         conn.execute(f"UPDATE expenses SET {set_clause} WHERE id = ?", list(updates.values()) + [exp_id])
         log_audit(conn, actor_role, "approve_expense", "expense", expense_id, f"source={payload.source}")
         conn.commit()
-        row = conn.execute("SELECT * FROM expenses WHERE id = ?", (exp_id,)).fetchone()
+        row = conn.execute(
+            """
+            SELECT e.*, c.name AS category_name, c.name_te AS category_name_te
+            FROM expenses e
+            LEFT JOIN expense_categories c ON e.category_id = c.id
+            WHERE e.id = ?
+            """,
+            (exp_id,),
+        ).fetchone()
         return {"message": "Expense approved and logged", "expense": row_to_dict(row)}
     finally:
         conn.close()
@@ -1086,6 +1244,35 @@ def create_event(
         conn.commit()
         row = conn.execute("SELECT * FROM events WHERE id = ?", (cur.lastrowid,)).fetchone()
         return {"message": "Event posted", "event": row_to_dict(row)}
+    finally:
+        conn.close()
+
+
+@app.patch("/api/events/{event_id}")
+def update_event(
+    event_id: str,
+    payload: EventUpdate,
+    actor_role: str = Depends(require_role("role1")),
+):
+    init_db()
+    if not event_id.isdigit():
+        raise HTTPException(status_code=400, detail="Invalid event ID")
+    ev_id = int(event_id)
+    updates = {k: v.strip() if isinstance(v, str) else v for k, v in payload.model_dump().items() if v is not None}
+    if not updates:
+        raise HTTPException(status_code=400, detail="No fields provided to update")
+
+    conn = get_conn()
+    try:
+        existing = conn.execute("SELECT id FROM events WHERE id = ?", (ev_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Event not found")
+        set_clause = ", ".join(f"{k} = ?" for k in updates.keys())
+        conn.execute(f"UPDATE events SET {set_clause} WHERE id = ?", list(updates.values()) + [ev_id])
+        log_audit(conn, actor_role, "update_event", "event", event_id, str(list(updates.keys())))
+        conn.commit()
+        row = conn.execute("SELECT * FROM events WHERE id = ?", (ev_id,)).fetchone()
+        return {"message": "Event updated", "event": row_to_dict(row)}
     finally:
         conn.close()
 
@@ -1272,6 +1459,7 @@ def send_pending_amount_reminders(actor_role: str = Depends(require_role("role1"
             total_failed += stats["failed"]
             total_subs += stats["total_subscribers"]
 
+        log_audit(conn, actor_role, "send_pending_reminders", "notification", "batch", f"houses={len(targeted_house_codes)}, sent={total_sent}")
         conn.commit()
         return {
             "message": "Pending reminders dispatched",
@@ -1286,6 +1474,49 @@ def send_pending_amount_reminders(actor_role: str = Depends(require_role("role1"
 
 
 # ---------- SMS / Reminder Queue Routes ----------
+
+@app.get("/api/reminders")
+def list_reminders(actor_role: str = Depends(require_role("role1", "role2"))):
+    init_db()
+    conn = get_conn()
+    try:
+        rows = conn.execute("SELECT * FROM reminders ORDER BY id DESC LIMIT 50").fetchall()
+        return {"reminders": [row_to_dict(r) for r in rows]}
+    finally:
+        conn.close()
+
+
+@app.post("/api/reminders/log-sms")
+def log_sms_reminder(
+    payload: SmsReminderLogRequest,
+    actor_role: str = Depends(require_role("role1")),
+):
+    init_db()
+    now = _now_iso()
+    conn = get_conn()
+    try:
+        house_row = conn.execute(
+            "SELECT * FROM houses WHERE house_number = ?",
+            (payload.house_number,),
+        ).fetchone()
+        house = row_to_dict(house_row) if house_row else {}
+        house_code = house.get("house_code") or f"H-{payload.house_number:03d}"
+        phone = (house.get("phone") or "").strip()
+        mode_clean = (payload.mode or "direct_sms").strip()[:40]
+
+        cur = conn.execute(
+            """
+            INSERT INTO reminders (house_number, house_code, phone, script_te, mode, call_status, created_at)
+            VALUES (?, ?, ?, '', ?, 'sent', ?)
+            """,
+            (payload.house_number, house_code, phone, mode_clean, now),
+        )
+        log_audit(conn, actor_role, "log_sms_reminder", "reminder", str(cur.lastrowid), f"house={house_code}, mode={mode_clean}")
+        conn.commit()
+        row = conn.execute("SELECT * FROM reminders WHERE id = ?", (cur.lastrowid,)).fetchone()
+        return {"message": "Reminder logged", "reminder": row_to_dict(row)}
+    finally:
+        conn.close()
 
 def _build_reminder_scripts(house: dict) -> tuple[str, str]:
     name_te = house.get("resident_name_te") or house["resident_name"]
@@ -1500,6 +1731,368 @@ def reset_test_data(
         log_audit(conn, actor_role, "reset_test_data", "database", "all", str(deleted))
         conn.commit()
         return {"message": "All test data cleared (settings & UPI config preserved)", "deleted": deleted}
+    finally:
+        conn.close()
+
+
+# ---------- Phase 4: Devotees, Committees & Staff Registry ----------
+
+@app.get("/api/devotees")
+def list_devotees(
+    house_number: Optional[int] = Query(default=None),
+    x_role_token: Optional[str] = Header(default=None, alias="X-Role-Token"),
+):
+    init_db()
+    conn = get_conn()
+    try:
+        role = _get_session_role(conn, x_role_token)
+        is_privileged = role in ("role1", "role2")
+        if house_number is not None:
+            rows = conn.execute(
+                "SELECT * FROM devotees WHERE house_number = ? ORDER BY is_primary DESC, id ASC",
+                (house_number,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM devotees ORDER BY house_number ASC, is_primary DESC, id ASC"
+            ).fetchall()
+        items = []
+        for r in rows:
+            d = row_to_dict(r)
+            if not is_privileged:
+                d["phone"] = _mask_phone(d.get("phone"))
+            items.append(d)
+        return {"devotees": items}
+    finally:
+        conn.close()
+
+
+@app.post("/api/devotees")
+def create_devotee(
+    payload: DevoteeCreate,
+    actor_role: str = Depends(require_role("role1")),
+):
+    init_db()
+    now = _now_iso()
+    full_name = payload.full_name.strip()
+    full_name_te = payload.full_name_te.strip() or full_name
+    relation = payload.relation.strip() or "Member"
+    phone = payload.phone.strip()
+
+    conn = get_conn()
+    try:
+        cur = conn.execute(
+            """
+            INSERT INTO devotees (house_number, full_name, full_name_te, phone, relation, is_primary, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (payload.house_number, full_name, full_name_te, phone, relation, 1 if payload.is_primary else 0, now),
+        )
+        log_audit(conn, actor_role, "create_devotee", "devotee", str(cur.lastrowid), f"house={payload.house_number}, name={full_name}")
+        conn.commit()
+        row = conn.execute("SELECT * FROM devotees WHERE id = ?", (cur.lastrowid,)).fetchone()
+        return {"message": "Devotee added", "devotee": row_to_dict(row)}
+    finally:
+        conn.close()
+
+
+@app.delete("/api/devotees/{devotee_id}")
+def delete_devotee(
+    devotee_id: str,
+    actor_role: str = Depends(require_role("role1")),
+):
+    init_db()
+    if not devotee_id.isdigit():
+        raise HTTPException(status_code=400, detail="Invalid devotee ID")
+    conn = get_conn()
+    try:
+        cur = conn.execute("DELETE FROM devotees WHERE id = ?", (int(devotee_id),))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Devotee not found")
+        log_audit(conn, actor_role, "delete_devotee", "devotee", devotee_id)
+        conn.commit()
+        return {"message": "Devotee deleted"}
+    finally:
+        conn.close()
+
+
+@app.get("/api/committees")
+def list_committees():
+    init_db()
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM committees WHERE is_active = 1 ORDER BY id ASC"
+        ).fetchall()
+        return {"committees": [row_to_dict(r) for r in rows]}
+    finally:
+        conn.close()
+
+
+@app.post("/api/committees")
+def create_committee_member(
+    payload: CommitteeCreate,
+    actor_role: str = Depends(require_role("role1")),
+):
+    init_db()
+    now = _now_iso()
+    name = payload.name.strip()
+    role_title = payload.role_title.strip()
+    conn = get_conn()
+    try:
+        cur = conn.execute(
+            """
+            INSERT INTO committees (name, role_title, phone, term_start, term_end, is_active, created_at)
+            VALUES (?, ?, ?, ?, ?, 1, ?)
+            """,
+            (name, role_title, payload.phone.strip(), payload.term_start.strip(), payload.term_end.strip(), now),
+        )
+        log_audit(conn, actor_role, "create_committee", "committee", str(cur.lastrowid), f"name={name}, role={role_title}")
+        conn.commit()
+        row = conn.execute("SELECT * FROM committees WHERE id = ?", (cur.lastrowid,)).fetchone()
+        return {"message": "Committee member added", "member": row_to_dict(row)}
+    finally:
+        conn.close()
+
+
+@app.delete("/api/committees/{member_id}")
+def delete_committee_member(
+    member_id: str,
+    actor_role: str = Depends(require_role("role1")),
+):
+    init_db()
+    if not member_id.isdigit():
+        raise HTTPException(status_code=400, detail="Invalid committee member ID")
+    conn = get_conn()
+    try:
+        cur = conn.execute("DELETE FROM committees WHERE id = ?", (int(member_id),))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Committee member not found")
+        log_audit(conn, actor_role, "delete_committee", "committee", member_id)
+        conn.commit()
+        return {"message": "Committee member deleted"}
+    finally:
+        conn.close()
+
+
+@app.get("/api/staff")
+def list_staff(actor_role: str = Depends(require_role("role1", "role2"))):
+    init_db()
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM staff_volunteers WHERE is_active = 1 ORDER BY id ASC"
+        ).fetchall()
+        return {"staff": [row_to_dict(r) for r in rows]}
+    finally:
+        conn.close()
+
+
+@app.post("/api/staff")
+def create_staff_volunteer(
+    payload: StaffCreate,
+    actor_role: str = Depends(require_role("role1")),
+):
+    init_db()
+    now = _now_iso()
+    name = payload.name.strip()
+    role_type = payload.role_type.strip()
+    conn = get_conn()
+    try:
+        cur = conn.execute(
+            """
+            INSERT INTO staff_volunteers (name, role_type, phone, assigned_area, is_active, created_at)
+            VALUES (?, ?, ?, ?, 1, ?)
+            """,
+            (name, role_type, payload.phone.strip(), payload.assigned_area.strip(), now),
+        )
+        log_audit(conn, actor_role, "create_staff", "staff", str(cur.lastrowid), f"name={name}, type={role_type}")
+        conn.commit()
+        row = conn.execute("SELECT * FROM staff_volunteers WHERE id = ?", (cur.lastrowid,)).fetchone()
+        return {"message": "Staff/volunteer added", "staff": row_to_dict(row)}
+    finally:
+        conn.close()
+
+
+@app.delete("/api/staff/{staff_id}")
+def delete_staff_volunteer(
+    staff_id: str,
+    actor_role: str = Depends(require_role("role1")),
+):
+    init_db()
+    if not staff_id.isdigit():
+        raise HTTPException(status_code=400, detail="Invalid staff ID")
+    conn = get_conn()
+    try:
+        cur = conn.execute("DELETE FROM staff_volunteers WHERE id = ?", (int(staff_id),))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Staff/volunteer not found")
+        log_audit(conn, actor_role, "delete_staff", "staff", staff_id)
+        conn.commit()
+        return {"message": "Staff/volunteer deleted"}
+    finally:
+        conn.close()
+
+
+# ---------- Phase 7: Temple Gallery Persistence ----------
+
+@app.get("/api/gallery")
+def list_gallery_photos():
+    init_db()
+    conn = get_conn()
+    try:
+        rows = conn.execute("SELECT * FROM gallery_photos ORDER BY id DESC").fetchall()
+        return {"photos": [row_to_dict(r) for r in rows]}
+    finally:
+        conn.close()
+
+
+@app.post("/api/gallery")
+def add_gallery_photo(
+    payload: GalleryPhotoCreate,
+    actor_role: str = Depends(require_role("role1")),
+):
+    init_db()
+    now = _now_iso()
+    image_url = payload.image_url.strip()
+    caption = payload.caption.strip()
+    conn = get_conn()
+    try:
+        cur = conn.execute(
+            """
+            INSERT INTO gallery_photos (image_url, caption, uploaded_by, created_at)
+            VALUES (?, ?, 'Temple Organizer', ?)
+            """,
+            (image_url, caption, now),
+        )
+        log_audit(conn, actor_role, "add_gallery_photo", "gallery", str(cur.lastrowid), caption or image_url[:60])
+        conn.commit()
+        row = conn.execute("SELECT * FROM gallery_photos WHERE id = ?", (cur.lastrowid,)).fetchone()
+        return {"message": "Photo added to gallery", "photo": row_to_dict(row)}
+    finally:
+        conn.close()
+
+
+@app.delete("/api/gallery/{photo_id}")
+def delete_gallery_photo(
+    photo_id: str,
+    actor_role: str = Depends(require_role("role1")),
+):
+    init_db()
+    if not photo_id.isdigit():
+        raise HTTPException(status_code=400, detail="Invalid photo ID")
+    conn = get_conn()
+    try:
+        cur = conn.execute("DELETE FROM gallery_photos WHERE id = ?", (int(photo_id),))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Photo not found")
+        log_audit(conn, actor_role, "delete_gallery_photo", "gallery", photo_id)
+        conn.commit()
+        return {"message": "Photo removed from gallery"}
+    finally:
+        conn.close()
+
+
+# ---------- Phase 9: Monthly Reports & Admin Backup ----------
+
+@app.get("/api/reports/monthly")
+def get_monthly_report(
+    month: Optional[str] = Query(default=None),
+    actor_role: str = Depends(require_role("role1", "role2")),
+):
+    init_db()
+    target_month = (month or datetime.now(timezone.utc).strftime("%Y-%m")).strip()
+    conn = get_conn()
+    try:
+        pay_rows = conn.execute(
+            """
+            SELECT * FROM payments
+            WHERE (status = 'paid' OR status IS NULL)
+              AND (month_label = ? OR substr(created_at, 1, 7) = ?)
+            """,
+            (target_month, target_month),
+        ).fetchall()
+        pays = [row_to_dict(r) for r in pay_rows]
+        cash_collected = sum(int(p.get("amount") or 0) for p in pays if p.get("payment_mode") == "cash")
+        upi_collected = sum(int(p.get("amount") or 0) for p in pays if p.get("payment_mode") == "upi")
+        total_collected = sum(int(p.get("amount") or 0) for p in pays)
+
+        exp_rows = conn.execute(
+            """
+            SELECT e.*, c.name AS category_name, c.name_te AS category_name_te
+            FROM expenses e
+            LEFT JOIN expense_categories c ON e.category_id = c.id
+            WHERE e.status = 'logged'
+              AND (e.month_key = ? OR substr(e.created_at, 1, 7) = ?)
+            ORDER BY e.created_at DESC
+            """,
+            (target_month, target_month),
+        ).fetchall()
+        exps = [row_to_dict(r) for r in exp_rows]
+        cash_spent = sum(int(e.get("amount") or 0) for e in exps if e.get("source") == "cash")
+        bank_spent = sum(int(e.get("amount") or 0) for e in exps if e.get("source") == "bank")
+        total_expenses = sum(int(e.get("amount") or 0) for e in exps)
+
+        cat_map: dict[str, dict] = {}
+        for e in exps:
+            cid = e.get("category_id")
+            cname = e.get("category_name") or "Uncategorized"
+            cname_te = e.get("category_name_te") or cname
+            key = str(cid) if cid is not None else "none"
+            if key not in cat_map:
+                cat_map[key] = {
+                    "category_id": cid,
+                    "category_name": cname,
+                    "category_name_te": cname_te,
+                    "total": 0,
+                }
+            cat_map[key]["total"] += int(e.get("amount") or 0)
+
+        return {
+            "month": target_month,
+            "cash_collected": cash_collected,
+            "upi_collected": upi_collected,
+            "total_collected": total_collected,
+            "cash_spent": cash_spent,
+            "bank_spent": bank_spent,
+            "total_expenses": total_expenses,
+            "net_month_balance": total_collected - total_expenses,
+            "paid_payments_count": len(pays),
+            "logged_expenses_count": len(exps),
+            "category_breakdown": list(cat_map.values()),
+            "expenses": exps,
+        }
+    finally:
+        conn.close()
+
+
+@app.get("/api/admin/export-backup")
+def export_admin_backup(actor_role: str = Depends(require_role("role1"))):
+    init_db()
+    now = _now_iso()
+    tables = (
+        "settings",
+        "houses",
+        "payments",
+        "expenses",
+        "events",
+        "committees",
+        "staff_volunteers",
+        "devotees",
+        "expense_categories",
+        "gallery_photos",
+        "reminders",
+        "audit_logs",
+    )
+    conn = get_conn()
+    try:
+        snapshot: dict = {"exported_at": now, "tables": {}}
+        for tbl in tables:
+            rows = conn.execute(f"SELECT * FROM {tbl}").fetchall()
+            snapshot["tables"][tbl] = [row_to_dict(r) for r in rows]
+        log_audit(conn, actor_role, "export_backup", "database", "json", f"tables={len(tables)}")
+        conn.commit()
+        return snapshot
     finally:
         conn.close()
 

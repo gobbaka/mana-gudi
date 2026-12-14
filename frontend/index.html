@@ -193,6 +193,10 @@
                 🪔 Seva Receipt (సేవా రసీదు)
               </div>
               <div class="seva-receipt-row">
+                <span data-i18n="receiptNoLabel">Receipt No. / రసీదు నంబర్</span>
+                <strong id="srReceiptNo">—</strong>
+              </div>
+              <div class="seva-receipt-row">
                 <span data-i18n="receiptHouseLabel">House &amp; Devotee</span>
                 <strong id="srHouse">—</strong>
               </div>
@@ -251,6 +255,18 @@
                 <strong id="bankBalance">₹0</strong>
               </div>
             </div>
+          </div>
+
+          <!-- Category Expense Summary (Read-Only Aggregated Totals) -->
+          <div class="card">
+            <h2 class="card-title" data-i18n="categorySummaryTitle">📊 Category Expense Summary (విభాగాల వారీ ఖర్చులు)</h2>
+            <div id="pubCategorySummaryList" class="item-list"></div>
+          </div>
+
+          <!-- Temple Committee (Read-Only) -->
+          <div class="card">
+            <h2 class="card-title" data-i18n="committeeTitle">🛕 Temple Committee (ఆలయ కమిటీ)</h2>
+            <div id="pubCommitteeList" class="item-list"></div>
           </div>
         </section>
 

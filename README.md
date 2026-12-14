@@ -7,7 +7,7 @@ An elder-friendly, mobile-first Telugu + English Progressive Web App (PWA) for m
 1. **Role 1 — Temple Organizer & Collector**
    - Record offline cash payments (`₹50` Monthly, `₹300` 6M Advance, `₹600` 1Y Advance).
    - View & filter the 100-house status grid (`Paid`, `Advance`, `Pending`).
-   - Trigger a **15-second polite Telugu voice reminder** preview for unpaid houses.
+   - Trigger a **15-second polite text remainder** preview for unpaid houses.
    - Post upcoming Pooja, Bhajan, Festival, and Annadanam schedules.
    - Pass expense bills (with optional bill photo upload/URL) to the Account Writer.
 
